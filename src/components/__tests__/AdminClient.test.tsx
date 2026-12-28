@@ -85,7 +85,12 @@ test("an answer that arrives after the tab went away is dropped", async () => {
 });
 
 test("signing out in one window empties another that is still in view", async () => {
-  answer(200, { admin: { email: "first@example.com" } });
+  answer(200, {
+    admin: { email: "first@example.com" },
+    summary: { views: 0, visitors: 0, returning: 0, rows: [] },
+    sources: { visitors: 0, rows: [], partialSince: null, collecting: true },
+    clicks: { clicks: 0, clickers: 0, tooFew: false, kinds: [], projects: [], hosts: [] },
+  });
   const left = render(<AdminClient section="dashboard" />, { container: document.body.appendChild(document.createElement("div")) });
   const right = render(<AdminClient section="traffic" />, { container: document.body.appendChild(document.createElement("div")) });
   await within(left.container).findByText("first@example.com");
@@ -121,6 +126,23 @@ test("a session that ends while the page is in view is noticed within a minute",
 
     answer(401, { error: "unauthorized" });
     await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("when a check on the session gets no answer, what was on screen goes after ten seconds", async () => {
+  vi.useFakeTimers();
+  try {
+    answer(200, { admin: { email: "first@example.com" } });
+    render(<AdminClient section="dashboard" />);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
 
     expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toBeInTheDocument();

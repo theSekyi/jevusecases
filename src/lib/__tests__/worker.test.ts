@@ -273,10 +273,11 @@ test("one address can submit five times an hour, counted by its real address and
   const github = fakeGitHub();
   const accepted = await Promise.all(Array.from({ length: 5 }, () => submit(submission, "203.0.113.4")));
   expect(accepted.map((response) => response.status)).toEqual([201, 201, 201, 201, 201]);
+  const requestsForFive = github.requests.length;
   const spoofed = await call("/api/submit", { method: "POST", body: JSON.stringify(submission),
     headers: { "cf-connecting-ip": "203.0.113.4", "x-forwarded-for": "9.9.9.9" } }, { SUBMISSIONS_ENABLED: "true", GITHUB_SUBMIT_TOKEN: "fixture-token" });
   expect(spoofed.status).toBe(429);
-  expect(github.pulls).toHaveLength(5);
+  expect(github.requests).toHaveLength(requestsForFive);
   expect((await submit(submission, "203.0.113.5")).status).toBe(201);
 });
 test("a submission is too large past 32 KB", async () => {

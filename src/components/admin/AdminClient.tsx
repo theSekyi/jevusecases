@@ -14,6 +14,8 @@ interface AdminData {
 
 const SIGN_OUT_CHANNEL = "jevusecases-admin-sign-out";
 const REFRESH_MS = 60_000;
+/** How long an answer may take before what is on screen counts as unconfirmed and is removed. */
+const ANSWER_MS = 10_000;
 
 /** Tells every other open admin page to drop what it shows. */
 function announceSignOut() {
@@ -37,6 +39,12 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
     function refresh() {
       controller.abort();
       const current = (controller = new AbortController());
+      const deadline = setTimeout(() => {
+        if (current.signal.aborted) return;
+        clear();
+        setError(true);
+      }, ANSWER_MS);
+      current.signal.addEventListener("abort", () => clearTimeout(deadline));
       fetch("/api/admin", { signal: current.signal, cache: "no-store" }).then(async response => {
         if (!response.ok) throw new Error("Admin access unavailable");
         const answer = await response.json();
@@ -47,7 +55,7 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
         if (current.signal.aborted) return;
         setData(null);
         setError(true);
-      });
+      }).finally(() => clearTimeout(deadline));
     }
     // Someone may have signed out, or switched account, in another tab or window. So nothing stays on screen while
     // this page is hidden, and coming back to it starts from empty.
