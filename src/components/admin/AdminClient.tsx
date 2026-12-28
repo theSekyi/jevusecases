@@ -12,7 +12,9 @@ interface AdminData {
   clicks: LinkClickSummary;
 }
 
-const SIGN_OUT_CHANNEL = "jevusecases-admin-sign-out";
+const SESSION_CHANNEL = "jevusecases-admin-session";
+/** What open admin pages tell each other: someone signed out, or this is who the server says is signed in. */
+type SessionMessage = { signedOut: true } | { email: string };
 const REFRESH_MS = 60_000;
 /** How long an answer may take before what is on screen counts as unconfirmed and is removed. */
 const ANSWER_MS = 10_000;
@@ -20,8 +22,8 @@ const ANSWER_MS = 10_000;
 /** Tells every other open admin page to drop what it shows. */
 function announceSignOut() {
   if (typeof BroadcastChannel === "undefined") return;
-  const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
-  channel.postMessage("signed-out");
+  const channel = new BroadcastChannel(SESSION_CHANNEL);
+  channel.postMessage({ signedOut: true } satisfies SessionMessage);
   channel.close();
 }
 
@@ -30,8 +32,13 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
   const [error, setError] = useState(false);
   useEffect(() => {
     let controller = new AbortController();
+    let shownEmail: string | null = null;
+    // After a sign-out, asking again could race the sign-out itself and bring the data back. So it waits for a return to the page.
+    let signedOut = false;
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL);
     function clear() {
       controller.abort();
+      shownEmail = null;
       setData(null);
       setError(false);
     }
@@ -49,23 +56,33 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
         if (!response.ok) throw new Error("Admin access unavailable");
         const answer = await response.json();
         if (current.signal.aborted) return;
+        shownEmail = answer.admin.email;
         setData(answer);
         setError(false);
+        channel?.postMessage({ email: answer.admin.email } satisfies SessionMessage);
       }).catch(() => {
         if (current.signal.aborted) return;
-        setData(null);
+        clear();
         setError(true);
       }).finally(() => clearTimeout(deadline));
     }
     // Someone may have signed out, or switched account, in another tab or window. So nothing stays on screen while
     // this page is hidden, and coming back to it starts from empty.
-    const reload = () => { clear(); refresh(); };
+    const reload = () => { signedOut = false; clear(); refresh(); };
     const onVisibility = () => (document.hidden ? clear() : reload());
     const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) reload(); };
-    // A window left in view gets no such event. It hears about a sign-out, and finds an expired session by asking.
-    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SIGN_OUT_CHANNEL);
-    channel?.addEventListener("message", () => { clear(); setError(true); });
-    const timer = setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+    // A window left in view gets no such event. The others tell it about a sign-out or a new account, and it finds
+    // an expired session by asking.
+    channel?.addEventListener("message", ({ data: message }: MessageEvent<SessionMessage>) => {
+      if ("signedOut" in message) {
+        signedOut = true;
+        clear();
+        setError(true);
+      } else if (shownEmail !== null && message.email !== shownEmail) {
+        reload();
+      }
+    });
+    const timer = setInterval(() => { if (!document.hidden && !signedOut) refresh(); }, REFRESH_MS);
     refresh();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", reload);

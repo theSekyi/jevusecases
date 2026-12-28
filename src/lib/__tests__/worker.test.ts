@@ -55,8 +55,8 @@ test("click HTTP boundary validates input and derives destination from catalogue
   const init = { method: "POST", body: JSON.stringify({ kind: "source", project: project.id }), headers: { referer: "https://www.jevusecases.com/" } };
   expect((await call("/api/link-click", init)).status).toBe(204);
   expect((await call("/api/link-click", init)).status).toBe(204);
-  expect((await DB.prepare("SELECT kind,project_id,host,path FROM link_clicks").all()).results).toEqual([
-    { kind: "source", project_id: project.id, host: "github.com", path: "/" },
+  expect((await DB.prepare("SELECT kind,project_id,host,path,visitor_hash FROM link_clicks").all()).results).toEqual([
+    { kind: "source", project_id: project.id, host: "github.com", path: "/", visitor_hash: hashVisitor("192.0.2.10", env.VISITOR_HASH_SECRET) },
   ]);
   expect((await call("/api/link-click", { method: "POST", body: JSON.stringify({ kind: "source", project: project.id, host: "evil.example" }) })).status).toBe(400);
   expect((await call("/api/link-click", { method: "POST", body: "x".repeat(513) })).status).toBe(413);

@@ -11,6 +11,7 @@
     "dev": "next dev",
     "prebuild": "node scripts/generate-projects-data.ts",
     "build": "next build",
+    "postbuild": "node scripts/check-export.ts",
     "lint": "eslint",
     "globe:data": "node scripts/generate-globe-data.ts",
     "pretest": "node scripts/generate-projects-data.ts",

@@ -150,3 +150,42 @@ test("when a check on the session gets no answer, what was on screen goes after 
     vi.useRealTimers();
   }
 });
+
+/** Another admin window, as far as this page can tell. */
+function otherWindow(message: unknown) {
+  const channel = new BroadcastChannel("jevusecases-admin-session");
+  channel.postMessage(message);
+  return channel;
+}
+
+test("another window signing in as someone else replaces the account shown here", async () => {
+  answer(200, { admin: { email: "first@example.com" } });
+  render(<AdminClient section="dashboard" />);
+  await screen.findByText("first@example.com");
+
+  answer(200, { admin: { email: "second@example.com" } });
+  const channel = otherWindow({ email: "second@example.com" });
+
+  expect(await screen.findByText("second@example.com")).toBeInTheDocument();
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+  channel.close();
+});
+
+test("after a sign-out elsewhere, the regular check does not bring the data back", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    answer(200, { admin: { email: "first@example.com" } });
+    render(<AdminClient section="dashboard" />);
+    await screen.findByText("first@example.com");
+    const channel = otherWindow({ signedOut: true });
+    await screen.findByRole("alert");
+
+    // The server has not finished signing out yet, so it would still answer with the old account.
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+
+    expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+    channel.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
