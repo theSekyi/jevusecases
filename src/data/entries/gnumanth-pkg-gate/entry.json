@@ -2,9 +2,9 @@
   "id": "gnumanth-pkg-gate",
   "project": "pkg-gate",
   "description": "Pre-install security gate for npm packages that screens for malicious lifecycle scripts.",
-  "github": null,
+  "github": "https://github.com/hemanth/pkg-gate",
   "website": "npx pkg-gate <pkg>",
-  "how_used_jev": "Runs a ~100ms Jev check before an npm install using three typed primitives: Choice (intent), Score (severity), and Noul (exfiltration / curl-to-bash detection).",
+  "how_used_jev": "Runs a Jev check before an npm install using three typed primitives: Choice (intent), Score (severity), and Noul (exfiltration / curl-to-bash detection).",
   "source_tweet": "https://x.com/GNUmanth/status/2100405456187564201",
   "author": "@GNUmanth",
   "date_found": "2026-09-17",
@@ -16,10 +16,7 @@
     "notes": "candidate to compare against paid supply-chain scanners (e.g. Socket) - not yet researched"
   },
   "cost_signal": null,
-  "benchmark": {
-    "latency_ms": 100,
-    "task": "pre-install npm package screening"
-  },
+  "benchmark": null,
   "jaggedness_reports": [],
   "security_status": {
     "red_teamed": false,

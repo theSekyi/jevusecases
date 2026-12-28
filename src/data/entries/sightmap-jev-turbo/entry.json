@@ -4,7 +4,7 @@
   "description": "Browser automation that works toward a goal over a sightmap, a short list of named page actions.",
   "github": "https://github.com/sightmap/jev-turbo",
   "website": null,
-  "how_used_jev": "At each step Jev picks one action and says whether the goal is met. The author reports nine actions in 8.9 seconds for a Google Flights search.",
+  "how_used_jev": "At each step Jev picks one action and says whether the goal is met.",
   "source_tweet": null,
   "author": null,
   "date_found": "2026-09-19",

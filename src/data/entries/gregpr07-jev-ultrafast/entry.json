@@ -1,7 +1,7 @@
 {
   "id": "gregpr07-jev-ultrafast",
   "project": "Browser Use + Jev Ultrafast",
-  "description": "Open-source browser agent that found a real Google Flights result (Zurich to London) in 7.1s for $0.0039.",
+  "description": "Open-source browser agent that completed a real Google Flights search (Zurich to London) in 7.1 seconds in its recorded demo.",
   "github": "https://github.com/browser-use/jev-ultrafast",
   "website": null,
   "how_used_jev": "Jev picks the next browser action (CLICK, TYPE_TEXT, SELECT, SCROLL, WAIT, DONE, BLOCKED) and target element index from the indexed DOM each step; a small LLM only runs when the action is TYPE_TEXT.",
@@ -22,8 +22,8 @@
   },
   "benchmark": {
     "latency_s": 7.1,
-    "cost_usd": 0.0039,
-    "task": "Zurich -> London flight search on real Google Flights"
+    "task": "Zurich -> London flight search on real Google Flights",
+    "notes": "One recorded run from the project's docs/performance.md. The clock starts after the first page has been read."
   },
   "jaggedness_reports": [],
   "security_status": null,

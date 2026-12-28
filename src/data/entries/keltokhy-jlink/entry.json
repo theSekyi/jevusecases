@@ -4,7 +4,7 @@
   "description": "Links records for economists with a match rule written in plain English. It works from Python, the command line, Stata, and R.",
   "github": "https://github.com/keltokhy/jlink",
   "website": null,
-  "how_used_jev": "Jev gets two records and the rule and returns the probability that they are the same firm. The author reports 146,119 candidate pairs cost $2.49.",
+  "how_used_jev": "Jev gets two records and the rule and returns the probability that they are the same firm.",
   "source_tweet": null,
   "author": null,
   "date_found": "2026-09-19",

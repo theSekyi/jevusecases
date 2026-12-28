@@ -20,11 +20,7 @@
     "est_savings_pct": null,
     "basis": null
   },
-  "benchmark": {
-    "latency_ms": 81,
-    "task": "buy/sell decision per 300ms block",
-    "notes": "author reports ~81ms model latency; hot loop makes exactly two RPC round trips to fit the block budget"
-  },
+  "benchmark": null,
   "jaggedness_reports": [],
   "security_status": {
     "red_teamed": false,
