@@ -1,3 +1,6 @@
+/** The public name of the site, as the header shows it. */
+export const SITE_NAME = "jevusecases";
+
 /** The canonical origin. The bare domain redirects here, so links and share cards use it directly. */
 export const SITE_URL = "https://www.jevusecases.com";
 

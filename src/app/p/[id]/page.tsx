@@ -5,7 +5,7 @@ import { ProjectCatalogue } from "@/components/ProjectCatalogue";
 import { OpenProjectOnLoad } from "@/components/projects/OpenProjectOnLoad";
 import { VisitorFeed } from "@/components/VisitorFeed";
 import { getProjects } from "@/lib/projects";
-import { projectUrl } from "@/lib/site";
+import { SITE_NAME, projectUrl } from "@/lib/site";
 
 export const dynamicParams = false;
 
@@ -22,10 +22,10 @@ export async function generateMetadata({ params }: PageProps<"/p/[id]">): Promis
   if (!project) return {};
   const title = project.author ? `${project.project} by ${project.author}` : project.project;
   return {
-    title: `${title} · jevusecases`,
+    title: `${title} · ${SITE_NAME}`,
     description: project.description,
     alternates: { canonical: projectUrl(project.id) },
-    openGraph: { title, description: project.description, url: projectUrl(project.id) },
+    openGraph: { siteName: SITE_NAME, type: "website", title, description: project.description, url: projectUrl(project.id) },
     twitter: { card: "summary_large_image", title, description: project.description },
   };
 }

@@ -32,16 +32,18 @@ export function projectFacts(project: Project): Fact[] {
 
   if (bench) {
     const task = text(bench.task);
+    // What was measured, then how. Both show with the figure, so a single run is not read as a benchmark.
+    const detail = [task, text(bench.notes)].filter(Boolean).join(" · ") || undefined;
     const comparison = text(bench.comparison);
-    if (comparison) facts.push({ kind: "comparison", label: "Against the baseline", value: comparison, detail: task });
+    if (comparison) facts.push({ kind: "comparison", label: "Against the baseline", value: comparison, detail });
 
     if (typeof bench.latency_ms === "number") {
-      facts.push({ kind: "speed", label: "Latency", value: `${bench.latency_ms} ms`, detail: task ?? text(bench.notes) });
+      facts.push({ kind: "speed", label: "Reported latency", value: `${bench.latency_ms} ms`, detail });
     } else if (typeof bench.latency_s === "number" || typeof bench.latency_s === "string") {
-      facts.push({ kind: "speed", label: "Latency", value: `${bench.latency_s} s`, detail: task ?? text(bench.notes) });
+      facts.push({ kind: "speed", label: "Reported latency", value: `${bench.latency_s} s`, detail });
     }
     if (typeof bench.cost_usd === "number") {
-      facts.push({ kind: "cost", label: "Cost per run", value: `$${bench.cost_usd}`, detail: task });
+      facts.push({ kind: "cost", label: "Cost per run", value: `$${bench.cost_usd}`, detail });
     }
   }
 

@@ -53,10 +53,11 @@ function publicPath(path: string): boolean {
   if (["/", "/privacy", "/submit"].includes(path)) return true;
   return path.startsWith("/p/") && byId.has(path.slice(3));
 }
-function clickPath(request: Request): string | null {
+/** The page of this site a click came from. Null when the browser sent none, or it names another site. */
+function clickedPage(request: Request): string | null {
   try {
     const ref = new URL(request.headers.get("referer") || "");
-    return ref.host === new URL(request.url).host && publicPath(ref.pathname) ? ref.pathname : null;
+    return ref.host === new URL(request.url).host ? ref.pathname : null;
   } catch { return null; }
 }
 
@@ -112,10 +113,13 @@ return {
           if (takesProject(body.kind) ? !project : body.project !== undefined) return new Response(null, { status: 400 });
           if (env.WRITE_MODE === "maintenance") return new Response(null, { status: 503 });
           if (env.APP_ENV === "preview" || isAutomatedClient(request.headers.get("user-agent")) || adminCookie(request)) return new Response(null, { status: 204 });
+          const page = clickedPage(request);
+          // The header and footer are on the missing page too, and an address that isn't a page has no figures.
+          if (page !== null && !publicPath(page)) return new Response(null, { status: 204 });
           const ip = ipOf(request);
           if (!clickLimit(ip)) return new Response(null, { status: 429 });
           const visitorHash = hashVisitor(ip, env.VISITOR_HASH_SECRET ?? null);
-          if (visitorHash) await store.recordClick({ kind: body.kind, projectId: project?.id ?? null, host: clickHost(body.kind, project), path: clickPath(request), visitorHash });
+          if (visitorHash) await store.recordClick({ kind: body.kind, projectId: project?.id ?? null, host: clickHost(body.kind, project), path: page, visitorHash });
           return new Response(null, { status: 204 });
         }
         if (url.pathname === "/api/submit" && request.method === "POST") {

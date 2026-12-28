@@ -46,7 +46,7 @@ export function productionChecks(buildId: string): PageCheck[] {
     { url: "https://www.jevusecases.com/p/jevnql-0c3246ad", status: 200, contains: buildId },
     { url: "https://www.jevusecases.com/submit", status: 200, contains: buildId },
     { url: "https://www.jevusecases.com/privacy", status: 200, contains: buildId },
-    { url: "https://www.jevusecases.com/p/does-not-exist", status: 404 },
+    { url: "https://www.jevusecases.com/p/does-not-exist", status: 404, contains: "This page doesn&#x27;t exist" },
     {
       url: "https://www.jevusecases.com/admin", status: 302,
       locationWithoutQuery: "https://yellow-rain-d3b4.cloudflareaccess.com/cdn-cgi/access/login/www.jevusecases.com",
@@ -65,7 +65,7 @@ export async function pageProblems(checks: PageCheck[], request: typeof fetch = 
     if (response.status !== status) problems.push(`${url} answered ${response.status}, expected ${status}`);
     else if (location && target !== location) problems.push(`${url} redirects to ${target}, expected ${location}`);
     else if (locationWithoutQuery && target.split("?")[0] !== locationWithoutQuery) problems.push(`${url} does not redirect to ${locationWithoutQuery}`);
-    else if (contains && !(await response.text()).includes(contains)) problems.push(`${url} does not come from build ${contains}`);
+    else if (contains && !(await response.text()).includes(contains)) problems.push(`${url} does not contain ${contains}`);
   }
   return problems;
 }

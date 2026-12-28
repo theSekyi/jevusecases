@@ -133,9 +133,6 @@ test.each([
   ["https://www.jevusecases.com/privacy#top", "/privacy"],
   ["https://www.jevusecases.com/p/jevnql-0c3246ad?ref=x-share", "/p/jevnql-0c3246ad"],
   ["https://evil.example/", null],
-  ["https://www.jevusecases.com/p/no-such-project", null],
-  ["https://www.jevusecases.com/p/%E0%A4%A", null],
-  ["https://www.jevusecases.com/admin/traffic", null],
   ["not a url", null],
 ])("a click from %s stores the page as %s", async (referer, path) => {
   expect((await click({ kind: "submit" }, { referer })).status).toBe(204);
@@ -426,4 +423,9 @@ test("one person following a link repeatedly never makes its site nameable", asy
   await press("ann", "source", "github.com", at + 20_000_000);
 
   expect((await adminData()).clicks.hosts).toEqual([]);
+});
+test.each(["/no-such-page", "/p/no-such-project", "/p/%E0%A4%A", "/admin/traffic"])("a click from %s, which is not a public page, is not counted", async (path) => {
+  const init = { method: "POST", body: JSON.stringify({ kind: "submit" }), headers: { referer: `https://www.jevusecases.com${path}` } };
+  expect((await call("/api/link-click", init)).status).toBe(204);
+  expect((await DB.prepare("SELECT count(*) AS count FROM link_clicks").all()).results).toEqual([{ count: 0 }]);
 });

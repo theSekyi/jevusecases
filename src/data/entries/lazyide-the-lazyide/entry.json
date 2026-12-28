@@ -18,7 +18,8 @@
   "cost_signal": null,
   "benchmark": {
     "latency_ms": 318,
-    "task": "wakeup triage - mixed noise/signal batch classification"
+    "task": "wakeup triage - mixed noise/signal batch classification",
+    "notes": "One live example from the project's docs/JEV.md, not a repeated benchmark."
   },
   "jaggedness_reports": [],
   "security_status": {

@@ -4,7 +4,7 @@
   "description": "Searches a codebase with a plain-language question and returns matching files and line numbers. It is a single Rust binary.",
   "github": "https://github.com/thehumanworks/jevgrep",
   "website": null,
-  "how_used_jev": "Each file chunk goes to Jev with one question per line, and Jev returns a probability for each line. The author reports about 2 seconds and 1 cent for 9,000 lines.",
+  "how_used_jev": "Each file chunk goes to Jev with one question per line, and Jev returns a probability for each line.",
   "source_tweet": null,
   "author": null,
   "date_found": "2026-09-19",

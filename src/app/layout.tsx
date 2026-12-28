@@ -3,7 +3,7 @@ import { Geist_Mono, Onest } from "next/font/google";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { LinkClickTracker } from "@/components/LinkClickTracker";
-import { SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const onest = Onest({
@@ -18,9 +18,9 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "jevusecases",
+  title: SITE_NAME,
   description: "What people replaced with Jev, and everything they are shipping with it, in one place.",
-  openGraph: { siteName: "jevusecases", type: "website" },
+  openGraph: { siteName: SITE_NAME, type: "website" },
   twitter: { card: "summary_large_image" },
 };
 

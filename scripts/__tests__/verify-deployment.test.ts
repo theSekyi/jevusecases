@@ -13,7 +13,7 @@ function site(overrides: Record<string, () => Response> = {}) {
     "https://www.jevusecases.com/p/jevnql-0c3246ad": page,
     "https://www.jevusecases.com/submit": page,
     "https://www.jevusecases.com/privacy": page,
-    "https://www.jevusecases.com/p/does-not-exist": () => new Response(null, { status: 404 }),
+    "https://www.jevusecases.com/p/does-not-exist": () => new Response("<h1>This page doesn&#x27;t exist</h1>", { status: 404 }),
     "https://www.jevusecases.com/admin": redirect(302, ACCESS),
     "https://jevusecases.com/privacy?ref=check": redirect(308, "https://www.jevusecases.com/privacy?ref=check"),
     ...overrides,
@@ -53,7 +53,7 @@ test("a healthy site has no problems", async () => {
 test("a page left over from an earlier build is reported", async () => {
   const stale = site({ "https://www.jevusecases.com/submit": () => new Response("<html>build-1</html>") });
   expect(await pageProblems(productionChecks("build-2"), stale)).toEqual([
-    "https://www.jevusecases.com/submit does not come from build build-2",
+    "https://www.jevusecases.com/submit does not contain build-2",
   ]);
 });
 
@@ -81,5 +81,12 @@ test("an admin page that no longer goes to Cloudflare Access is reported", async
   const open = site({ "https://www.jevusecases.com/admin": () => new Response("<html>build-2</html>") });
   expect(await pageProblems(productionChecks("build-2"), open)).toEqual([
     "https://www.jevusecases.com/admin answered 200, expected 302",
+  ]);
+});
+
+test("an empty missing page is reported", async () => {
+  const empty = site({ "https://www.jevusecases.com/p/does-not-exist": () => new Response(null, { status: 404 }) });
+  expect(await pageProblems(productionChecks("build-2"), empty)).toEqual([
+    "https://www.jevusecases.com/p/does-not-exist does not contain This page doesn&#x27;t exist",
   ]);
 });
