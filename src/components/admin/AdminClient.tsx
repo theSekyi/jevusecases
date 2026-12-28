@@ -65,7 +65,10 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
         if (!response.ok) return end();
         const answer: AdminData = await response.json();
         if (current.signal.aborted) return;
-        if (email !== null && answer.admin.email !== email) return end();
+        if (email !== null && answer.admin.email !== email) {
+          channel?.postMessage({ email: answer.admin.email } satisfies SessionMessage);
+          return end();
+        }
         email = answer.admin.email;
         setData(answer);
         channel?.postMessage({ email } satisfies SessionMessage);

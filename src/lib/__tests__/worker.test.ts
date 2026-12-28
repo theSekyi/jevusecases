@@ -26,7 +26,8 @@ beforeAll(async () => {
   const statements = readFileSync("migrations/0001_initial.sql", "utf8").split(";").map(part => part.trim()).filter(Boolean);
   await DB.batch(statements.map(statement => DB.prepare(statement)));
 });
-beforeEach(async () => { await DB.batch([DB.prepare("DELETE FROM visitor_events"), DB.prepare("DELETE FROM link_clicks")]); });
+beforeEach(async () => { await DB.batch([DB.prepare("DELETE FROM visitor_events"), DB.prepare("DELETE FROM link_clicks"),
+  DB.prepare("DELETE FROM admin_sessions"), DB.prepare("DELETE FROM admin_users")]); });
 afterEach(() => { vi.unstubAllGlobals(); });
 afterAll(() => runtime.dispose());
 
@@ -335,7 +336,6 @@ const noon = () => (Math.floor(Date.now() / 86_400_000) * 24 - 12) * HOUR;
 async function adminData() {
   const app = createWorker(async () => "owner@example.com");
   await new D1Store(DB).inviteAdmin("owner@example.com");
-  await DB.prepare("UPDATE admin_users SET access_enabled = 1").run();
   const config = { ...env, ACCESS_ISSUER: "https://fixture.cloudflareaccess.com", ACCESS_AUD: "fixture-app" };
   const response = await app.fetch(new Request("https://www.jevusecases.com/api/admin"), config, { waitUntil() {} });
   expect(response.status).toBe(200);

@@ -43,6 +43,11 @@ test("a page for a project that is no longer published is named", () => {
   expect(exportProblems(out, ["alpha"])).toEqual(["p/removed.html is not a published project"]);
 });
 
+test("a share image left over from a removed project is named", () => {
+  write("p/removed/opengraph-image", PNG);
+  expect(exportProblems(out, ["alpha"])).toEqual(["p/removed is not a published project"]);
+});
+
 test("an empty catalogue never passes", () => {
   rmSync(join(out, "p"), { recursive: true });
   expect(exportProblems(out, [])).toEqual(["The catalogue is empty"]);

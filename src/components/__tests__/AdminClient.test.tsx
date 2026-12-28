@@ -73,6 +73,16 @@ test("a different admin on return is not shown inside the first one's page", asy
   expect(screen.queryByText(SECOND)).not.toBeInTheDocument();
 });
 
+test("a different admin found by one window is reported to the others", async () => {
+  await openAsFirstAdmin();
+  const heard = new Promise((resolve) => { otherWindow.onmessage = (event) => resolve(event.data); });
+
+  serverSays(() => adminResponse(SECOND));
+  await focusWindow();
+
+  expect(await heard).toEqual({ email: SECOND });
+});
+
 test("signing out in one window empties another that is still in view", async () => {
   serverSays(() => adminResponse(FIRST));
   const left = render(<AdminClient section="dashboard" />, { container: document.body.appendChild(document.createElement("div")) });

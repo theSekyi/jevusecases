@@ -23,9 +23,9 @@ export function exportProblems(out: string, ids: string[]): string[] {
     if (!isPng(join(out, "p", id, "opengraph-image"))) problems.push(`p/${id}/opengraph-image is not a PNG`);
   }
   const published = new Set(ids);
-  const pages = existsSync(join(out, "p")) ? readdirSync(join(out, "p")).filter((name) => name.endsWith(".html")) : [];
-  for (const page of pages) {
-    if (!published.has(page.slice(0, -5))) problems.push(`p/${page} is not a published project`);
+  // Each project is <id>.html, <id>.txt and a folder <id>. Anything left from a removed project would still be served.
+  for (const name of existsSync(join(out, "p")) ? readdirSync(join(out, "p")) : []) {
+    if (!published.has(name.replace(/\.(html|txt)$/, ""))) problems.push(`p/${name} is not a published project`);
   }
   return problems;
 }
