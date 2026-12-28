@@ -219,9 +219,11 @@ const submit = (body: unknown, ip: string) => call("/api/submit", {
 function fakeGitHub({ refusePullRequests = false } = {}) {
   const branches = new Map<string, Record<string, string>>([["main", {}]]);
   const pulls: { title: string; head: string }[] = [];
+  const requests: string[] = [];
   const answer = (status: number, body: unknown = {}) => new Response(status === 204 ? null : JSON.stringify(body), { status });
   vi.stubGlobal("fetch", async (address: string, init: RequestInit = {}) => {
     const path = new URL(address).pathname.replace("/repos/theSekyi/jevusecases", "");
+    requests.push(path);
     const body = init.body ? JSON.parse(String(init.body)) : {};
     if (path === "/git/ref/heads/main") return answer(200, { object: { sha: "base" } });
     if (path === "/git/refs") { branches.set(body.ref.replace("refs/heads/", ""), {}); return answer(201); }
@@ -239,7 +241,7 @@ function fakeGitHub({ refusePullRequests = false } = {}) {
     if (init.method === "DELETE") { branches.delete(path.replace("/git/refs/heads/", "")); return answer(204); }
     return answer(404);
   });
-  return { branches, pulls };
+  return { branches, pulls, requests };
 }
 
 test("a valid submission opens a pull request that holds the entry", async () => {
@@ -260,7 +262,7 @@ test.each([
   const response = await submit(body, "203.0.113.2");
   expect(response.status).toBe(400);
   expect((await response.json()).error).toBe(error);
-  expect([...github.branches.keys()]).toEqual(["main"]);
+  expect(github.requests).toEqual([]);
 });
 test("a submission GitHub refuses is reported, and its branch is removed", async () => {
   const github = fakeGitHub({ refusePullRequests: true });
@@ -268,16 +270,28 @@ test("a submission GitHub refuses is reported, and its branch is removed", async
   expect([...github.branches.keys()]).toEqual(["main"]);
 });
 test("one address can submit five times an hour, counted by its real address and not a forwarded one", async () => {
-  fakeGitHub();
+  const github = fakeGitHub();
   const accepted = await Promise.all(Array.from({ length: 5 }, () => submit(submission, "203.0.113.4")));
   expect(accepted.map((response) => response.status)).toEqual([201, 201, 201, 201, 201]);
   const spoofed = await call("/api/submit", { method: "POST", body: JSON.stringify(submission),
     headers: { "cf-connecting-ip": "203.0.113.4", "x-forwarded-for": "9.9.9.9" } }, { SUBMISSIONS_ENABLED: "true", GITHUB_SUBMIT_TOKEN: "fixture-token" });
   expect(spoofed.status).toBe(429);
+  expect(github.pulls).toHaveLength(5);
   expect((await submit(submission, "203.0.113.5")).status).toBe(201);
 });
 test("a submission is too large past 32 KB", async () => {
+  const github = fakeGitHub();
   expect((await submit("x".repeat(32_769), "203.0.113.6")).status).toBe(413);
+  expect(github.requests).toEqual([]);
+});
+test.each([
+  ["during maintenance", { WRITE_MODE: "maintenance", SUBMISSIONS_ENABLED: "true" }],
+  ["while submissions are off", { WRITE_MODE: "normal", SUBMISSIONS_ENABLED: "false" }],
+])("a valid submission %s never reaches GitHub", async (_name, mode) => {
+  const github = fakeGitHub();
+  const response = await call("/api/submit", { method: "POST", body: JSON.stringify(submission) }, { ...mode, GITHUB_SUBMIT_TOKEN: "fixture-token" });
+  expect(response.status).toBe(503);
+  expect(github.requests).toEqual([]);
 });
 
 /** A page view as Cloudflare delivers it, with the country it worked out. */
@@ -382,4 +396,19 @@ test("one person clicking a project repeatedly never makes it nameable", async (
     projects: [{ id: "jevnql-0c3246ad", name: "JevNQL", opened: 3, followed: 3 }],
     hosts: [{ label: "Other sites", clickers: 3, other: true }],
   });
+});
+test("only people who opened a project count as following it", async () => {
+  const store = new D1Store(DB);
+  const at = noon();
+  const press = (visitorHash: string, kind: string) =>
+    store.recordClick({ visitorHash, kind, projectId: "jevnql-0c3246ad", host: null, path: "/" }, at);
+  await press("ann", "project_open");
+  await press("ben", "project_open");
+  await press("cat", "project_open");
+  await press("ann", "source");
+  await press("ben", "source");
+  await press("dan", "source");
+
+  // Two of the three who opened it followed a link. Two is under the floor of three, so the number is withheld.
+  expect((await adminData()).clicks.projects).toEqual([{ id: "jevnql-0c3246ad", name: "JevNQL", opened: 3, followed: null }]);
 });

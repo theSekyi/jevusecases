@@ -12,36 +12,63 @@ interface AdminData {
   clicks: LinkClickSummary;
 }
 
+const SIGN_OUT_CHANNEL = "jevusecases-admin-sign-out";
+const REFRESH_MS = 60_000;
+
+/** Tells every other open admin page to drop what it shows. */
+function announceSignOut() {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
+  channel.postMessage("signed-out");
+  channel.close();
+}
+
 export function AdminClient({ section }: { section: "dashboard" | "traffic" | "account" }) {
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
     let controller = new AbortController();
-    // Someone may have signed out, or switched account, in another tab. So nothing stays on screen while this one
-    // is away, coming back asks the server again, and an answer to an earlier question is dropped.
     function clear() {
       controller.abort();
       setData(null);
       setError(false);
     }
-    function load() {
-      clear();
+    /** Asks who is signed in and what they may see. An answer to an earlier question is dropped. */
+    function refresh() {
+      controller.abort();
       const current = (controller = new AbortController());
       fetch("/api/admin", { signal: current.signal, cache: "no-store" }).then(async response => {
         if (!response.ok) throw new Error("Admin access unavailable");
         const answer = await response.json();
-        if (!current.signal.aborted) setData(answer);
-      }).catch(() => { if (!current.signal.aborted) setError(true); });
+        if (current.signal.aborted) return;
+        setData(answer);
+        setError(false);
+      }).catch(() => {
+        if (current.signal.aborted) return;
+        setData(null);
+        setError(true);
+      });
     }
-    const onVisibility = () => (document.hidden ? clear() : load());
-    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) load(); };
-    load();
+    // Someone may have signed out, or switched account, in another tab or window. So nothing stays on screen while
+    // this page is hidden, and coming back to it starts from empty.
+    const reload = () => { clear(); refresh(); };
+    const onVisibility = () => (document.hidden ? clear() : reload());
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) reload(); };
+    // A window left in view gets no such event. It hears about a sign-out, and finds an expired session by asking.
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SIGN_OUT_CHANNEL);
+    channel?.addEventListener("message", () => { clear(); setError(true); });
+    const timer = setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+    refresh();
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", reload);
     window.addEventListener("pagehide", clear);
     window.addEventListener("pageshow", onPageShow);
     return () => {
       controller.abort();
+      channel?.close();
+      clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", reload);
       window.removeEventListener("pagehide", clear);
       window.removeEventListener("pageshow", onPageShow);
     };
@@ -52,9 +79,9 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
       <h1 className="text-3xl font-bold">{section === "dashboard" ? "Dashboard" : section === "traffic" ? "Traffic" : "Account"}</h1>
       <nav aria-label="Admin sections" className="flex gap-5 text-sm underline">
         <a href="/admin">Dashboard</a><a href="/admin/traffic">Traffic</a><a href="/admin/account">Account</a>
-        <a href="/cdn-cgi/access/logout">Sign out</a>
+        <a href="/cdn-cgi/access/logout" onClick={announceSignOut}>Sign out</a>
       </nav>
-      {error ? <p role="alert">Admin access is unavailable. <a className="underline" href="/cdn-cgi/access/logout">Sign in again</a>.</p>
+      {error ? <p role="alert">Admin access is unavailable. <a className="underline" href="/cdn-cgi/access/logout" onClick={announceSignOut}>Sign in again</a>.</p>
         : !data ? <p role="status">Loading…</p> : <>
           <p className="font-bp-mono text-sm">{data.admin.email}</p>
           {section === "traffic" ? <TrafficDashboard summary={data.summary} sources={data.sources} clicks={data.clicks} />

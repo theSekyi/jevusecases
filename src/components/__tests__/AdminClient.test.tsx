@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AdminClient } from "@/components/admin/AdminClient";
 
 afterEach(() => {
@@ -82,4 +82,49 @@ test("an answer that arrives after the tab went away is dropped", async () => {
   await act(async () => respond(new Response(JSON.stringify({ admin: { email: "late@example.com" } }))));
 
   expect(screen.queryByText("late@example.com")).not.toBeInTheDocument();
+});
+
+test("signing out in one window empties another that is still in view", async () => {
+  answer(200, { admin: { email: "first@example.com" } });
+  const left = render(<AdminClient section="dashboard" />, { container: document.body.appendChild(document.createElement("div")) });
+  const right = render(<AdminClient section="traffic" />, { container: document.body.appendChild(document.createElement("div")) });
+  await within(left.container).findByText("first@example.com");
+  await within(right.container).findByText("first@example.com");
+
+  const signOut = within(right.container).getByRole("link", { name: "Sign out" });
+  signOut.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(signOut);
+
+  await waitFor(() => expect(within(left.container).queryByText("first@example.com")).not.toBeInTheDocument());
+  expect(within(left.container).getByRole("alert")).toBeInTheDocument();
+});
+
+test("focusing a window that stayed in view shows who is signed in now", async () => {
+  answer(200, { admin: { email: "first@example.com" } });
+  render(<AdminClient section="dashboard" />);
+  await screen.findByText("first@example.com");
+
+  answer(200, { admin: { email: "second@example.com" } });
+  act(() => { window.dispatchEvent(new Event("focus")); });
+
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+  expect(await screen.findByText("second@example.com")).toBeInTheDocument();
+});
+
+test("a session that ends while the page is in view is noticed within a minute", async () => {
+  vi.useFakeTimers();
+  try {
+    answer(200, { admin: { email: "first@example.com" } });
+    render(<AdminClient section="dashboard" />);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(screen.getByText("first@example.com")).toBeInTheDocument();
+
+    answer(401, { error: "unauthorized" });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

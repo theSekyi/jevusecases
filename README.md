@@ -49,7 +49,7 @@ npm run admin:d1 -- revoke <email> production
 npm run admin:d1 -- delete-visitor <IP> production
 ```
 
-`delete-visitor` clears D1, then prints the same statements to run in the Neon SQL editor. Run both: Neon still holds the records made before 2026-10-08. Once that copy is deleted, the second step goes away.
+In production, `delete-visitor` clears D1 and then prints the same statements to run in the Neon SQL editor. Run both: Neon still holds the records made before 2026-10-08. Once that copy is deleted, the second step goes away.
 
 An invitation also needs an explicit matching Access policy. Revocation takes effect at the next allowlist check and deletes legacy sessions.
 
