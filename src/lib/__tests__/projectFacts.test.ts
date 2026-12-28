@@ -35,6 +35,14 @@ describe("projectFacts", () => {
     expect(primaryFact(fsd)).toBeNull();
   });
 
+  test("shows how a figure was measured next to what was measured", () => {
+    const project = makeProject({ benchmark: { latency_ms: 318, task: "batch triage", notes: "One live example." } });
+
+    expect(projectFacts(project)).toEqual([
+      { kind: "speed", label: "Reported latency", value: "318 ms", detail: "batch triage · One live example." },
+    ]);
+  });
+
   test("ignores blank cost text", () => {
     expect(projectFacts(makeProject({ cost_signal: { basis: "   " } }))).toEqual([]);
   });

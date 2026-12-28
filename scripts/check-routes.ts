@@ -15,30 +15,43 @@ interface RouteCheck {
   method?: "GET" | "HEAD";
   status: number;
   type?: string;
-  contains?: string;
+  contains?: string[];
+  lacks?: string;
   location?: string;
 }
 
 const MISSING = "This page doesn&#x27;t exist";
-const project = (JSON.parse(readFileSync("src/data/worker-projects.json", "utf8")) as { id: string }[])[0].id;
+/** The structured data that names the whole site. Only the homepage may carry it. */
+const SITE_IDENTITY = '"@type":"WebSite"';
+const projects = JSON.parse(readFileSync("src/data/worker-projects.json", "utf8")) as { id: string }[];
+const project = projects[0].id;
 
 const CHECKS: RouteCheck[] = [
-  { path: "/", status: 200, type: "text/html", contains: '<link rel="canonical" href="https://www.jevusecases.com"/>' },
-  { path: `/p/${project}`, status: 200, type: "text/html", contains: `<link rel="canonical" href="https://www.jevusecases.com/p/${project}"/>` },
+  {
+    path: "/", status: 200, type: "text/html",
+    contains: [
+      `<title>Jev Use Cases and Examples | ${projects.length.toLocaleString("en-US")} Projects</title>`,
+      '<link rel="canonical" href="https://www.jevusecases.com"/>',
+      '<meta property="og:url" content="https://www.jevusecases.com"/>',
+      '<meta property="og:site_name" content="jevusecases"/>',
+      '<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"jevusecases","url":"https://www.jevusecases.com/"}</script>',
+    ],
+  },
+  { path: `/p/${project}`, status: 200, type: "text/html", contains: [`<link rel="canonical" href="https://www.jevusecases.com/p/${project}"/>`], lacks: SITE_IDENTITY },
   { path: `/p/${project}/opengraph-image`, status: 200, type: "image/png" },
   { path: "/opengraph-image", status: 200, type: "image/png" },
-  { path: "/submit", status: 200, type: "text/html" },
-  { path: "/privacy", status: 200, type: "text/html" },
+  { path: "/submit", status: 200, type: "text/html", lacks: SITE_IDENTITY },
+  { path: "/privacy", status: 200, type: "text/html", lacks: SITE_IDENTITY },
   { path: "/privacy.html", status: 307, location: "/privacy" },
   { path: "/privacy/", status: 307, location: "/privacy" },
-  { path: "/p/does-not-exist", status: 404, type: "text/html", contains: MISSING },
-  { path: "/p/does-not-exist/opengraph-image", status: 404, type: "text/html", contains: MISSING },
-  { path: `/p/${project.toUpperCase()}`, status: 404, type: "text/html", contains: MISSING },
-  { path: "/no-such-page", status: 404, type: "text/html", contains: 'href="/"' },
-  { path: "/api/no-such-route", status: 404, type: "application/json", contains: '"not_found"' },
-  { path: "/admin", status: 401, type: "application/json", contains: '"unauthorized"' },
-  { path: "/admin.html", status: 401, type: "application/json", contains: '"unauthorized"' },
-  { path: "/admin/no-such-page", status: 401, type: "application/json", contains: '"unauthorized"' },
+  { path: "/p/does-not-exist", status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
+  { path: "/p/does-not-exist/opengraph-image", status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
+  { path: `/p/${project.toUpperCase()}`, status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
+  { path: "/no-such-page", status: 404, type: "text/html", contains: ['href="/"'] },
+  { path: "/api/no-such-route", status: 404, type: "application/json", contains: ['"not_found"'] },
+  { path: "/admin", status: 401, type: "application/json", contains: ['"unauthorized"'] },
+  { path: "/admin.html", status: 401, type: "application/json", contains: ['"unauthorized"'] },
+  { path: "/admin/no-such-page", status: 401, type: "application/json", contains: ['"unauthorized"'] },
 ];
 
 const PORT = 8799;
@@ -58,7 +71,10 @@ async function problemsWith(check: RouteCheck): Promise<string[]> {
   if (check.type && !type.startsWith(check.type)) problems.push(`type ${type}, expected ${check.type}`);
   if (check.location && response.headers.get("location") !== check.location) problems.push(`location ${response.headers.get("location")}, expected ${check.location}`);
   if (method === "HEAD" && body !== "") problems.push("a HEAD answer has a body");
-  if (method === "GET" && check.contains && !body.includes(check.contains)) problems.push(`does not contain ${check.contains}`);
+  if (method === "GET") {
+    for (const text of check.contains ?? []) if (!body.includes(text)) problems.push(`does not contain ${text}`);
+    if (check.lacks && body.includes(check.lacks)) problems.push(`contains ${check.lacks}`);
+  }
   return problems.map((problem) => `${method} ${check.path}: ${problem}`);
 }
 

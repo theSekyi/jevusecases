@@ -1,7 +1,7 @@
 {
   "id": "michaellee04-5k-requests",
   "project": "Jev exploration (classification/routing/intent/steering)",
-  "description": "Ran ~5,000 Jev requests for about $2 total across classification, model routing, intent detection, and steering tasks.",
+  "description": "The author reports running about 5,000 Jev requests for about $2 in total, across classification, model routing, intent detection, and steering tasks.",
   "github": null,
   "website": null,
   "how_used_jev": "Used Jev as a general-purpose typed-decision layer across several distinct task types to test cost and behavior at volume.",

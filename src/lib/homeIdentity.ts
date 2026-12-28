@@ -10,8 +10,8 @@ export function homeMetadata(projectCount: number): Metadata {
   const name = "Jev Use Cases and Examples";
   const title = projectCount === 0 ? name : `${name} | ${count} ${projectCount === 1 ? "Project" : "Projects"}`;
   const description =
-    `Browse ${projectCount === 0 ? projects : `${count} ${projects}`} built with Jev, TypeSafe AI's model for structured decisions. ` +
-    "See how each one uses it, with links to the code where it is public.";
+    `Browse ${projectCount === 0 ? projects : `${count} ${projects}`} built with or around Jev, TypeSafe AI's model for structured decisions. ` +
+    "See how each one works, with links to the code where it is public.";
   return {
     title,
     description,
