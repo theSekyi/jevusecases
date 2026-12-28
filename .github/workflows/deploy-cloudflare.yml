@@ -16,9 +16,19 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    # Production only ever ships main; a manual run from another branch can reach preview.
+    if: inputs.target != 'production' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ${{ inputs.target || 'production' }}
     steps:
+      - name: Check the deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set for this environment. Nothing was migrated or deployed."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -27,6 +37,8 @@ jobs:
       - run: npm ci
       - run: npm test -- --maxWorkers=2
       - run: npm run lint
+      # tsc needs the route types Next.js generates, and a clean checkout has none.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run cf:build
       - name: Deploy selected environment
@@ -36,8 +48,13 @@ jobs:
         run: |
           if [ "$TARGET" = production ]; then
             npm run db:migrate:production
-            npm run cf:deploy:production
+            npm run cf:deploy:production -- --message "$GITHUB_SHA"
           else
             npm run db:migrate:preview
-            npm run cf:deploy:preview
+            npm run cf:deploy:preview -- --message "$GITHUB_SHA"
           fi
+      - name: Verify the active version is this commit
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TARGET: ${{ inputs.target || 'production' }}
+        run: node scripts/verify-deployment.ts "$TARGET" "$GITHUB_SHA"

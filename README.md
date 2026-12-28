@@ -49,7 +49,7 @@ npm run admin:d1 -- delete-visitor <IP> production
 
 An invitation also needs an explicit matching Access policy. Revocation takes effect at the next allowlist check and deletes legacy sessions.
 
-The deployment workflow runs validation, builds assets, applies D1 migrations and deploys the selected environment. Configure a scoped `CLOUDFLARE_API_TOKEN` in each GitHub environment before using it. The workflow is prepared for main-branch production deployments and manual preview or production deployments, but it is not operational until a deployment credential is configured. No deployment credential is stored in GitHub while the owner decides between local deployment and GitHub environment secrets.
+Every push to `main` runs the deployment workflow: tests, lint, type check, static build, D1 migrations, deploy. **A merge therefore changes production, and applies any new file in `migrations/` first.** The workflow stops before doing anything if the target environment has no `CLOUDFLARE_API_TOKEN`. Add a token scoped to this account's Workers scripts and D1, plus Workers routes on the `jevusecases.com` zone, to each GitHub environment. Each version records its commit, and the last step fails unless that version is serving all traffic and the public pages answer. To undo a release, run `npx wrangler rollback --config wrangler.production.jsonc`; migrations are not rolled back.
 
 `scripts/migration-data.ts` snapshots Neon in a consistent transaction, converts timestamps to UTC epoch microseconds, and checks per-table record hashes after import. `scripts/restore-neon.ts` reconciles D1 updates and deletions in a PostgreSQL transaction and revokes old sessions. Run rollback only while both hosts have writes disabled.
 
