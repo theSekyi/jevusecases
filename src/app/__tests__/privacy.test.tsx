@@ -9,7 +9,7 @@ describe("privacy page", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("What this site records about you");
     expect(screen.getByText(/a one-way hash of your IP address/)).toBeInTheDocument();
-    expect(screen.getByText(/if it is one of the site's own pages/)).toBeInTheDocument();
+    expect(screen.getByText(/the page you opened, if it is one of the site's own pages/)).toBeInTheDocument();
   });
 
   test("says the IP address is not kept in the database, but is used while handling the request and held briefly in memory", () => {
@@ -60,7 +60,7 @@ describe("privacy page", () => {
     }
     expect(screen.getByText(/cannot be fully erased/)).toBeInTheDocument();
     expect(screen.getByText(/are based in the United States/)).toBeInTheDocument();
-    expect(screen.getByText(/pass through the domain registrar/)).toBeInTheDocument();
+    expect(screen.getByText(/pass through Cloudflare's email forwarding/)).toBeInTheDocument();
     expect(screen.getByText(/Information Commissioner/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "privacy@jevusecases.com" })).toHaveAttribute(
       "href",

@@ -31,4 +31,6 @@ try {
   const file = join(directory, "operation.sql");
   writeFileSync(file, query, { mode: 0o600 });
   execFileSync("npx", ["wrangler", "d1", "execute", `jevusecases-${target}`, "--config", target === "production" ? "wrangler.production.jsonc" : "wrangler.jsonc", "--remote", "--file", file], { stdio: "inherit" });
+  // Records from before the move to D1 also exist in the old Neon database until that copy is deleted.
+  if (operation === "delete-visitor") console.log(`Now run this in the Neon SQL editor, or the visitor's older records remain:\n${query}`);
 } finally { rmSync(directory, { recursive: true }); }

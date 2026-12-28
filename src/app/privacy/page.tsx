@@ -102,7 +102,7 @@ export default function PrivacyPage() {
             Cloudflare hosts the site, works out your country, and stores the visit and click records. GitHub holds submissions.
             The site moved to Cloudflare in October 2026. Its earlier database provider, Neon, still holds a copy of the
             records made before then, until that copy is deleted.
-            Emails to the address below pass through the domain registrar&apos;s forwarding and the owner&apos;s email provider. Cloudflare, Neon and GitHub are based in the United States. Visit records are kept until they are deleted. There is no
+            Emails to the address below pass through Cloudflare&apos;s email forwarding and the owner&apos;s email provider. Cloudflare, Neon and GitHub are based in the United States. Visit records are kept until they are deleted. There is no
             automatic deletion yet.
           </p>
         </Section>

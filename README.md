@@ -49,6 +49,8 @@ npm run admin:d1 -- revoke <email> production
 npm run admin:d1 -- delete-visitor <IP> production
 ```
 
+`delete-visitor` clears D1, then prints the same statements to run in the Neon SQL editor. Run both: Neon still holds the records made before 2026-10-08. Once that copy is deleted, the second step goes away.
+
 An invitation also needs an explicit matching Access policy. Revocation takes effect at the next allowlist check and deletes legacy sessions.
 
 Every push to `main` runs the deployment workflow: tests, lint, type check, static build, D1 migrations, deploy. **A merge therefore changes production, and applies any new file in `migrations/` first.** The workflow stops before doing anything if the target environment has no `CLOUDFLARE_API_TOKEN`. Its last step fails unless the version it uploaded is serving all traffic and the public pages come from that build.

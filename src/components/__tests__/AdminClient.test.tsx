@@ -1,8 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { AdminClient } from "@/components/admin/AdminClient";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const answer = (status: number, body: unknown) => vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status }));
 
@@ -20,4 +23,63 @@ test("a refused request offers a new sign-in and no data", async () => {
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Admin access is unavailable.");
   expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/cdn-cgi/access/logout");
+});
+
+/** The tab goes to the background, or comes back. */
+function setHidden(hidden: boolean) {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+  act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+}
+
+test("nothing of the first admin is left once the tab goes away, and coming back shows who is signed in now", async () => {
+  answer(200, { admin: { email: "first@example.com" } });
+  render(<AdminClient section="dashboard" />);
+  await screen.findByText("first@example.com");
+
+  setHidden(true);
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+
+  answer(200, { admin: { email: "second@example.com" } });
+  setHidden(false);
+  expect(await screen.findByText("second@example.com")).toBeInTheDocument();
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+});
+
+test("signing out in another tab is noticed on return", async () => {
+  answer(200, { admin: { email: "first@example.com" } });
+  render(<AdminClient section="dashboard" />);
+  await screen.findByText("first@example.com");
+
+  setHidden(true);
+  answer(401, { error: "unauthorized" });
+  setHidden(false);
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+});
+
+test("a page restored by the Back button asks again instead of showing what it held", async () => {
+  answer(200, { admin: { email: "first@example.com" } });
+  render(<AdminClient section="dashboard" />);
+  await screen.findByText("first@example.com");
+
+  answer(401, { error: "unauthorized" });
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  });
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+});
+
+test("an answer that arrives after the tab went away is dropped", async () => {
+  let respond: (response: Response) => void = () => {};
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { respond = resolve; }));
+  render(<AdminClient section="dashboard" />);
+  setHidden(true);
+
+  await act(async () => respond(new Response(JSON.stringify({ admin: { email: "late@example.com" } }))));
+
+  expect(screen.queryByText("late@example.com")).not.toBeInTheDocument();
 });

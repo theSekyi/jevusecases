@@ -16,12 +16,35 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/admin", { signal: controller.signal, cache: "no-store" }).then(async response => {
-      if (!response.ok) throw new Error("Admin access unavailable");
-      setData(await response.json());
-    }).catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => controller.abort();
+    let controller = new AbortController();
+    // Someone may have signed out, or switched account, in another tab. So nothing stays on screen while this one
+    // is away, coming back asks the server again, and an answer to an earlier question is dropped.
+    function clear() {
+      controller.abort();
+      setData(null);
+      setError(false);
+    }
+    function load() {
+      clear();
+      const current = (controller = new AbortController());
+      fetch("/api/admin", { signal: current.signal, cache: "no-store" }).then(async response => {
+        if (!response.ok) throw new Error("Admin access unavailable");
+        const answer = await response.json();
+        if (!current.signal.aborted) setData(answer);
+      }).catch(() => { if (!current.signal.aborted) setError(true); });
+    }
+    const onVisibility = () => (document.hidden ? clear() : load());
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) load(); };
+    load();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", clear);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", clear);
+      window.removeEventListener("pageshow", onPageShow);
+    };
   }, []);
   return <main className="flex flex-1 justify-center bg-bp-bg px-6 py-16 font-bp-sans text-bp-ink">
     <div className="flex w-full max-w-6xl flex-col gap-8">

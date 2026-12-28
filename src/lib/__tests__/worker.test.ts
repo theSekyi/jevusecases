@@ -38,6 +38,8 @@ test("a public navigation stores the stable hash and only the referring host", a
 });
 test.each([
   [{ headers: { "purpose": "prefetch" } }, {}],
+  [{ headers: { "next-router-prefetch": "1" } }, {}],
+  [{ headers: { "sec-purpose": "prefetch;prerender" } }, {}],
   [{ headers: { "user-agent": "Googlebot" } }, {}],
   [{ headers: { "cookie": "CF_Authorization=opaque" } }, {}],
   [{ headers: { "cookie": "jevusecases_session=opaque" } }, {}],
@@ -67,7 +69,8 @@ test.each(["/admin", "/admin.html", "/admin/traffic", "/api/admin"])("missing or
 });
 test("maintenance disables click and submission writes", async () => {
   expect((await call("/api/link-click", { method: "POST", body: JSON.stringify({ kind: "footer_repo" }) }, { WRITE_MODE: "maintenance" })).status).toBe(503);
-  expect((await call("/api/submit", { method: "POST", body: "{}" })).status).toBe(503);
+  expect((await call("/api/submit", { method: "POST", body: "{}" }, { WRITE_MODE: "maintenance", SUBMISSIONS_ENABLED: "true" })).status).toBe(503);
+  expect((await call("/api/submit", { method: "POST", body: "{}" }, { SUBMISSIONS_ENABLED: "false" })).status).toBe(503);
   expect((await DB.prepare("SELECT count(*) AS count FROM link_clicks").all()).results).toEqual([{ count: 0 }]);
 });
 test("canonical redirect preserves the path and query", async () => {
@@ -266,7 +269,8 @@ test("a submission GitHub refuses is reported, and its branch is removed", async
 });
 test("one address can submit five times an hour, counted by its real address and not a forwarded one", async () => {
   fakeGitHub();
-  for (const _ of Array(5)) expect((await submit(submission, "203.0.113.4")).status).toBe(201);
+  const accepted = await Promise.all(Array.from({ length: 5 }, () => submit(submission, "203.0.113.4")));
+  expect(accepted.map((response) => response.status)).toEqual([201, 201, 201, 201, 201]);
   const spoofed = await call("/api/submit", { method: "POST", body: JSON.stringify(submission),
     headers: { "cf-connecting-ip": "203.0.113.4", "x-forwarded-for": "9.9.9.9" } }, { SUBMISSIONS_ENABLED: "true", GITHUB_SUBMIT_TOKEN: "fixture-token" });
   expect(spoofed.status).toBe(429);
@@ -274,4 +278,108 @@ test("one address can submit five times an hour, counted by its real address and
 });
 test("a submission is too large past 32 KB", async () => {
   expect((await submit("x".repeat(32_769), "203.0.113.6")).status).toBe(413);
+});
+
+/** A page view as Cloudflare delivers it, with the country it worked out. */
+async function visitFrom(country: string, ip: string, overrides = {}) {
+  const pending: Promise<unknown>[] = [];
+  const request = Object.assign(new Request("https://www.jevusecases.com/", { headers: { ...headers, "cf-connecting-ip": ip } }), { cf: { country } });
+  await worker.fetch(request, { ...env, ...overrides }, { waitUntil(promise) { pending.push(promise); } });
+  await Promise.all(pending);
+}
+test("a country is stored only when it is a real two-letter code", async () => {
+  await visitFrom("GB", "192.0.2.70");
+  await visitFrom("<script>", "192.0.2.71");
+  expect(await rows("SELECT country FROM visitor_events ORDER BY id")).toEqual([{ country: "GB" }, { country: null }]);
+});
+test("one address records at most 60 visits a minute", async () => {
+  // Without a hash, repeats are matched on country, so a different country each time keeps every visit distinct.
+  const countries = Array.from({ length: 70 }, (_, index) => String.fromCharCode(65 + Math.floor(index / 26), 65 + (index % 26)));
+  await Promise.all(countries.map((country) => visitFrom(country, "192.0.2.80", { VISITOR_HASH_SECRET: "" })));
+  expect(await rows("SELECT count(*) AS count FROM visitor_events")).toEqual([{ count: 60 }]);
+});
+test("a large click body with no declared length is refused without being read to the end", async () => {
+  let pulled = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) { pulled += 1; controller.enqueue(new Uint8Array(100).fill(97)); },
+  });
+  expect((await call("/api/link-click", { method: "POST", body, duplex: "half" } as RequestInit)).status).toBe(413);
+  expect(pulled).toBeLessThan(20);
+});
+test("the live feed shows at most five visits", async () => {
+  const store = new D1Store(DB);
+  const visit = (visitorHash: string) => store.recordVisit({ country: "GB", path: "/", visitorHash, ref: null, referrerHost: "(direct)" });
+  await Promise.all(["one", "two", "three", "four", "five", "six", "seven"].map(visit));
+  const response = await call("/api/visitor-events", { headers: { "cf-connecting-ip": "192.0.2.90" } });
+  expect((await response.json()).events).toHaveLength(5);
+});
+
+const HOUR = 3_600_000_000;
+/** Noon UTC yesterday, so nothing near it can fall on another date. */
+const noon = () => (Math.floor(Date.now() / 86_400_000) * 24 - 12) * HOUR;
+async function adminData() {
+  const app = createWorker(async () => "owner@example.com");
+  await new D1Store(DB).inviteAdmin("owner@example.com");
+  await DB.prepare("UPDATE admin_users SET access_enabled = 1").run();
+  const config = { ...env, ACCESS_ISSUER: "https://fixture.cloudflareaccess.com", ACCESS_AUD: "fixture-app" };
+  const response = await app.fetch(new Request("https://www.jevusecases.com/api/admin"), config, { waitUntil() {} });
+  expect(response.status).toBe(200);
+  return response.json();
+}
+test("the dashboard counts people rather than requests, inside the last seven days only", async () => {
+  const store = new D1Store(DB);
+  const at = noon();
+  const visit = (visitorHash: string, country: string, referrerHost: string, time: number) =>
+    store.recordVisit({ country, path: "/", visitorHash, ref: null, referrerHost }, time);
+  await visit("expired", "GB", "(direct)", at - 9 * 24 * HOUR);
+  await visit("ann", "GB", "(internal)", at - 24 * HOUR);
+  await visit("ann", "GB", "www.google.com", at);
+  await visit("ben", "GB", "www.google.com", at);
+  await visit("cat", "GB", "www.google.com", at);
+  await visit("cat", "GB", "www.google.com", at + 10_000_000);
+  await visit("dan", "US", "(direct)", at);
+  await visit("dan", "US", "(direct)", at + 10_000_000);
+  await visit("eve", "US", "(direct)", at);
+
+  const data = await adminData();
+
+  expect(data.summary).toEqual({ views: 8, visitors: 5, returning: 1, rows: [
+    { kind: "country", country: "GB", views: 5, visitors: 3 },
+    { kind: "country", country: "US", views: 3, visitors: 2 },
+  ] });
+  expect(data.sources).toEqual({ visitors: 5, collecting: false, partialSince: null, rows: [
+    { kind: "site", label: "Google", visitors: 3 },
+    { kind: "direct", label: "Direct or unknown", visitors: 2 },
+  ] });
+});
+test("sources are marked partial from the moment tracking began, when that is inside the window", async () => {
+  const at = noon();
+  await new D1Store(DB).recordVisit({ country: "GB", path: "/", visitorHash: "ann", ref: null, referrerHost: "(direct)" }, at);
+  expect((await adminData()).sources.partialSince).toBe(new Date(at / 1000).toISOString());
+});
+test("one person clicking a project repeatedly never makes it nameable", async () => {
+  const store = new D1Store(DB);
+  const at = noon();
+  const press = (visitorHash: string, kind: string, projectId: string, host: string | null, time: number) =>
+    store.recordClick({ visitorHash, kind, projectId, host, path: "/" }, time);
+  await press("expired", "project_open", "jevnql-0c3246ad", null, at - 9 * 24 * HOUR);
+  await press("ann", "project_open", "jevnql-0c3246ad", null, at);
+  await press("ann", "project_open", "jevnql-0c3246ad", null, at + 10_000_000);
+  await press("ben", "project_open", "jevnql-0c3246ad", null, at);
+  await press("cat", "project_open", "jevnql-0c3246ad", null, at);
+  await press("ann", "source", "jevnql-0c3246ad", "github.com", at);
+  await press("ben", "tweet", "jevnql-0c3246ad", "x.com", at);
+  await press("cat", "author", "jevnql-0c3246ad", "x.com", at);
+  await press("ann", "project_open", "leepokai-jev-guard", null, at);
+  await press("ann", "project_open", "leepokai-jev-guard", null, at + 10_000_000);
+  await press("ann", "project_open", "leepokai-jev-guard", null, at + 20_000_000);
+
+  expect((await adminData()).clicks).toEqual({ clicks: 10, clickers: 3, tooFew: false,
+    kinds: [
+      { kind: "project_open", label: "Opened a project", clickers: 3, clicks: 7 },
+      { kind: "other", label: "Other", clickers: 3, clicks: 3 },
+    ],
+    projects: [{ id: "jevnql-0c3246ad", name: "JevNQL", opened: 3, followed: 3 }],
+    hosts: [{ label: "Other sites", clickers: 3, other: true }],
+  });
 });
