@@ -33,7 +33,8 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
   useEffect(() => {
     let controller = new AbortController();
     let shownEmail: string | null = null;
-    // After a sign-out, asking again could race the sign-out itself and bring the data back. So it waits for a return to the page.
+    // After a sign-out, asking again could overtake the sign-out itself and bring the data back. So this page stays
+    // empty until it is opened again, or another window reports who is signed in now.
     let signedOut = false;
     const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL);
     function clear() {
@@ -68,8 +69,8 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
     }
     // Someone may have signed out, or switched account, in another tab or window. So nothing stays on screen while
     // this page is hidden, and coming back to it starts from empty.
-    const reload = () => { signedOut = false; clear(); refresh(); };
-    const onVisibility = () => (document.hidden ? clear() : reload());
+    const reload = () => { if (!signedOut) { clear(); refresh(); } };
+    const onVisibility = () => { if (!document.hidden) reload(); else if (!signedOut) clear(); };
     const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) reload(); };
     // A window left in view gets no such event. The others tell it about a sign-out or a new account, and it finds
     // an expired session by asking.
@@ -78,7 +79,9 @@ export function AdminClient({ section }: { section: "dashboard" | "traffic" | "a
         signedOut = true;
         clear();
         setError(true);
-      } else if (shownEmail !== null && message.email !== shownEmail) {
+      } else if (!document.hidden && message.email !== shownEmail) {
+        // Also while still waiting for an answer: that answer may be about the account before this one.
+        signedOut = false;
         reload();
       }
     });

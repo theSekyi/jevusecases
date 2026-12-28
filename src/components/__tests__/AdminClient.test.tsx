@@ -189,3 +189,36 @@ test("after a sign-out elsewhere, the regular check does not bring the data back
     vi.useRealTimers();
   }
 });
+
+test("an answer about the previous account, still on its way when another window switches, is dropped", async () => {
+  let respond: (response: Response) => void = () => {};
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { respond = resolve; }));
+  render(<AdminClient section="dashboard" />);
+  const answerFirst = respond;
+
+  answer(200, { admin: { email: "second@example.com" } });
+  const channel = otherWindow({ email: "second@example.com" });
+  await screen.findByText("second@example.com");
+  await act(async () => answerFirst(new Response(JSON.stringify({ admin: { email: "first@example.com" } }))));
+
+  expect(screen.getByText("second@example.com")).toBeInTheDocument();
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+  channel.close();
+});
+
+test("after a sign-out elsewhere, returning to this window does not bring the data back", async () => {
+  answer(200, { admin: { email: "first@example.com" } });
+  render(<AdminClient section="dashboard" />);
+  await screen.findByText("first@example.com");
+  const channel = otherWindow({ signedOut: true });
+  await screen.findByRole("alert");
+
+  // The server has not finished signing out yet, so it would still answer with the old account.
+  setHidden(true);
+  setHidden(false);
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+
+  expect(screen.queryByText("first@example.com")).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  channel.close();
+});
