@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  async redirects() {
-    return [{ source: "/:path*", has: [{ type: "host", value: "jevusecases.com" }], destination: "https://www.jevusecases.com/:path*", permanent: true }];
-  },
-};
+// Every page is written to out/ at build time. src/worker.ts serves those files and answers /api and /admin.
+const nextConfig: NextConfig = { output: "export" };
 
 export default nextConfig;

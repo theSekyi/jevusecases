@@ -1,6 +1,6 @@
 import { formatShare, TRAFFIC_WINDOW_DAYS } from "@/lib/visitorFormat";
 import { MIN_SOURCE_VISITORS } from "@/lib/sourceRules";
-import type { SourceRow, SourcesSummary } from "@/lib/trafficSources";
+import type { SourceRow, SourcesSummary } from "@/lib/sourceSummary";
 
 function SourceItem({ row, total }: { row: SourceRow; total: number }) {
   const share = (row.visitors / total) * 100;

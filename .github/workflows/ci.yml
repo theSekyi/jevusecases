@@ -22,9 +22,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Cloudflare static build
-        run: npm run cf:build
-
       - name: Lint
         run: npm run lint
 

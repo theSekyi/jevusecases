@@ -1,16 +1,11 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
-  getTrafficSummary,
   MIN_COUNTRY_VIEWS,
   MIN_COUNTRY_VISITORS,
   summarizeCountries,
   type CountryCounts,
   type TrafficRow,
-} from "../trafficStats";
-import { TRAFFIC_WINDOW_DAYS } from "../visitorFormat";
-
-const sqlMock = vi.fn();
-vi.mock("@/lib/db", () => ({ db: () => sqlMock }));
+} from "../trafficSummary";
 
 const counts = (country: string | null, views: number, visitors = 5): CountryCounts => ({ country, views, visitors });
 const label = (rows: TrafficRow[]) => rows.map((row) => (row.kind === "country" ? row.country : row.kind));
@@ -143,52 +138,3 @@ describe("summarizeCountries", () => {
   });
 });
 
-describe("getTrafficSummary", () => {
-  afterEach(() => {
-    sqlMock.mockReset();
-  });
-
-  test("combines per-country counts with overall unique and returning visitors for the fixed window", async () => {
-    sqlMock
-      .mockResolvedValueOnce([{ country: "US", views: 12, visitors: 5 }])
-      .mockResolvedValueOnce([{ visitors: 9, returning: 3 }]);
-
-    const summary = await getTrafficSummary();
-
-    expect(summary).toEqual({
-      views: 12,
-      visitors: 9,
-      returning: 3,
-      rows: [{ kind: "country", country: "US", views: 12, visitors: 5 }],
-    });
-    for (const [strings, ...values] of sqlMock.mock.calls) {
-      expect(strings.join("?")).toContain("visitor_events");
-      expect(values).toEqual([TRAFFIC_WINDOW_DAYS]);
-    }
-  });
-
-  test("overall visitors are counted across countries, not summed from country rows", async () => {
-    sqlMock
-      .mockResolvedValueOnce([
-        { country: "US", views: 5, visitors: 1 },
-        { country: "GB", views: 5, visitors: 1 },
-      ])
-      .mockResolvedValueOnce([{ visitors: 1, returning: 1 }]);
-
-    const summary = await getTrafficSummary();
-
-    expect(summary.visitors).toBe(1);
-    expect(summary.returning).toBe(1);
-  });
-
-  test("returning visitors are those seen on more than one day, and only hashed visits count", async () => {
-    sqlMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{ visitors: 0, returning: 0 }]);
-
-    await getTrafficSummary();
-
-    const totals = sqlMock.mock.calls[1][0].join("?");
-    expect(totals).toContain("visitor_hash IS NOT NULL");
-    expect(totals).toContain("AT TIME ZONE 'UTC'");
-    expect(totals).toContain("days > 1");
-  });
-});

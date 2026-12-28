@@ -86,7 +86,7 @@ async function main([target, commit, outputFile]: string[]) {
 
   // Preview sits behind Cloudflare Access, so only production answers an anonymous request.
   if (target !== "production") return;
-  const checks = productionChecks(readFileSync(".cloudflare-build/.next/BUILD_ID", "utf8").trim());
+  const checks = productionChecks(readFileSync(".next/BUILD_ID", "utf8").trim());
   let failures = await pageProblems(checks);
   // A new version takes a moment to reach every Cloudflare location.
   for (let attempt = 1; failures.length && attempt < 6; attempt++) {

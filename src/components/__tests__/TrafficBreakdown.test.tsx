@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TrafficBreakdown } from "../admin/TrafficBreakdown";
-import type { TrafficSummary } from "@/lib/trafficStats";
+import type { TrafficSummary } from "@/lib/trafficSummary";
 
 const summary = (overrides: Partial<TrafficSummary>): TrafficSummary => ({
   views: 0,

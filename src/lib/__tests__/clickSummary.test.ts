@@ -1,23 +1,7 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
-import { MAX_LINK_ROWS, MIN_LINK_CLICKERS, OUTGOING_KINDS } from "../linkKinds";
+import { describe, expect, test } from "vitest";
+import { clickHost, summarizeLinkClicks } from "../clickSummary";
+import { MAX_LINK_ROWS, MIN_LINK_CLICKERS } from "../linkKinds";
 import { makeProject } from "./fixtures";
-
-const transaction = vi.fn();
-const sqlMock = Object.assign(vi.fn(), { transaction });
-vi.mock("@/lib/db", () => ({ db: () => sqlMock }));
-
-const {
-  clickHost,
-  DUPLICATE_CLICK_WINDOW_MS,
-  getLinkClickSummary,
-  recordLinkClick,
-  summarizeLinkClicks,
-} = await import("../linkClicks");
-const { TRAFFIC_WINDOW_DAYS } = await import("../visitorFormat");
-
-/** The text of each statement in a transaction, with the values shown as ? and whitespace collapsed. */
-const statementsOf = (calls: unknown[]) => calls.map((call) => (call as [string[]])[0].join("?").replace(/\s+/g, " ").trim());
-const valuesOf = (call: unknown) => (call as unknown[]).slice(1);
 
 describe("clickHost", () => {
   const project = makeProject({
@@ -54,55 +38,6 @@ describe("clickHost", () => {
 
   test("never throws on a malformed stored address", () => {
     expect(clickHost("tweet", makeProject({ source_tweet: "not a url" } as never))).toBeNull();
-  });
-});
-
-describe("recordLinkClick", () => {
-  afterEach(() => {
-    sqlMock.mockReset();
-    transaction.mockReset();
-  });
-
-  const click = { kind: "source" as const, projectId: "guard", host: "github.com", path: "/", visitorHash: "abc" };
-
-  async function queriesFor(input: Parameters<typeof recordLinkClick>[0]) {
-    sqlMock.mockImplementation((...args: unknown[]) => args);
-    await recordLinkClick(input);
-    return (transaction.mock.calls[0] as [unknown[]])[0];
-  }
-
-  test("repeats within three seconds are dropped", () => {
-    expect(DUPLICATE_CLICK_WINDOW_MS).toBe(3000);
-  });
-
-  test("takes the lock and inserts in one transaction, with every value as a parameter, in the column order", async () => {
-    const queries = await queriesFor(click);
-
-    const [timeout, lock, insert] = statementsOf(queries);
-    expect(timeout).toBe("SET LOCAL lock_timeout = '2s'");
-    expect(lock).toBe("SELECT pg_advisory_xact_lock(?)");
-    expect(insert).toBe(
-      "INSERT INTO link_clicks (visitor_hash, kind, project_id, host, path) " +
-        "SELECT ?::text, ?::text, ?::text, ?::text, ?::text " +
-        "WHERE NOT EXISTS ( SELECT 1 FROM link_clicks " +
-        "WHERE created_at > now() - (?::text || ' milliseconds')::interval " +
-        "AND visitor_hash = ?::text AND kind = ?::text AND project_id IS NOT DISTINCT FROM ?::text )",
-    );
-    expect(valuesOf(queries[1])).toEqual([41_002]);
-    // The values go in the order of the columns, then the same visitor, kind and project again for the check.
-    expect(valuesOf(queries[2])).toEqual(["abc", "source", "guard", "github.com", "/", 3000, "abc", "source", "guard"]);
-  });
-
-  test("a click with no project is matched on having none, not skipped", async () => {
-    const queries = await queriesFor({ ...click, kind: "submit", projectId: null, host: null, path: null });
-
-    expect(statementsOf(queries)[2]).toContain("project_id IS NOT DISTINCT FROM ?::text");
-    expect(valuesOf(queries[2])).toEqual(["abc", "submit", null, null, null, 3000, "abc", "submit", null]);
-  });
-
-  test("uses a lock key of its own, not the page views'", async () => {
-    const queries = await queriesFor(click);
-    expect(valuesOf(queries[1])).not.toEqual([41_001]);
   });
 });
 
@@ -247,74 +182,3 @@ describe("summarizeLinkClicks", () => {
   });
 });
 
-describe("getLinkClickSummary", () => {
-  afterEach(() => {
-    sqlMock.mockReset();
-    transaction.mockReset();
-  });
-
-  test("reads the trailing window in one transaction and returns the summarized counts", async () => {
-    sqlMock.mockImplementation((...args: unknown[]) => args);
-    transaction.mockResolvedValueOnce([
-      [{ clicks: 10, clickers: 6 }],
-      [{ kind: "submit", clicks: 10, clickers: 6 }],
-      [{ project_id: "a", opened: 5, followed: 3 }],
-      [{ host: "github.com", clickers: 4 }],
-    ]);
-
-    const summary = await getLinkClickSummary((id) => (id === "a" ? "Alpha" : null));
-
-    expect(summary).toEqual({
-      clicks: 10,
-      clickers: 6,
-      tooFew: false,
-      kinds: [{ kind: "submit", label: "Pressed Submit a project", clickers: 6, clicks: 10 }],
-      projects: [{ id: "a", name: "Alpha", opened: 5, followed: 3 }],
-      hosts: [{ label: "github.com", clickers: 4, other: false }],
-    });
-    const [queries] = transaction.mock.calls[0] as [unknown[]];
-    expect(queries).toHaveLength(4);
-    expect(statementsOf(queries).every((statement) => statement.includes("now() - (?::text || ' days')::interval"))).toBe(true);
-    expect(queries.map(valuesOf)).toEqual(Array(4).fill([TRAFFIC_WINDOW_DAYS]));
-  });
-
-  test("counts each visitor once", async () => {
-    sqlMock.mockImplementation((...args: unknown[]) => args);
-    transaction.mockResolvedValueOnce([[], [], [], []]);
-    await getLinkClickSummary(() => null);
-
-    const [queries] = transaction.mock.calls[0] as [unknown[]];
-    const [total, kinds, , hosts] = statementsOf(queries);
-    for (const statement of [total, kinds, hosts]) expect(statement).toContain("count(DISTINCT visitor_hash)");
-  });
-
-  test("counts followers only among the people who opened the project, one person once", async () => {
-    sqlMock.mockImplementation((...args: unknown[]) => args);
-    transaction.mockResolvedValueOnce([[], [], [], []]);
-    await getLinkClickSummary(() => null);
-
-    const [queries] = transaction.mock.calls[0] as [unknown[]];
-    const projectQuery = statementsOf(queries)[2];
-    expect(projectQuery).toContain("bool_or(kind = 'project_open') AS opened");
-    expect(projectQuery).toContain("GROUP BY project_id, visitor_hash");
-    expect(projectQuery).toContain("count(*) FILTER (WHERE opened AND followed)");
-  });
-
-  test("the outgoing kinds written into the statements are the ones in the list", async () => {
-    sqlMock.mockImplementation((...args: unknown[]) => args);
-    transaction.mockResolvedValueOnce([[], [], [], []]);
-    await getLinkClickSummary(() => null);
-
-    const [queries] = transaction.mock.calls[0] as [unknown[]];
-    const [, , projectQuery, hostQuery] = statementsOf(queries);
-    const listed = `IN (${OUTGOING_KINDS.map((kind) => `'${kind}'`).join(", ")})`;
-    expect(projectQuery).toContain(listed);
-    expect(hostQuery).toContain(listed);
-  });
-
-  test("reports nothing, without failing, when there are no clicks yet", async () => {
-    sqlMock.mockImplementation((...args: unknown[]) => args);
-    transaction.mockResolvedValueOnce([[], [], [], []]);
-    expect(await getLinkClickSummary(() => null)).toEqual({ clicks: 0, clickers: 0, tooFew: false, kinds: [], projects: [], hosts: [] });
-  });
-});

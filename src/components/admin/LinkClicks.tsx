@@ -1,5 +1,5 @@
 import { MIN_LINK_CLICKERS } from "@/lib/linkKinds";
-import type { LinkClickSummary } from "@/lib/linkClicks";
+import type { LinkClickSummary } from "@/lib/clickSummary";
 import { formatShare, TRAFFIC_WINDOW_DAYS } from "@/lib/visitorFormat";
 
 const numberClass = "text-right tabular-nums";

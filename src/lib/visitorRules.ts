@@ -1,11 +1,3 @@
-/**
- * One page load can reach the server as several requests, and production runs several instances, so
- * repeats are dropped here, where every instance shares one view, instead of in each instance's memory.
- */
-export const DUPLICATE_WINDOW_MS = 3000;
-
-// An arbitrary constant that only has to be the same on every instance.
-
 /** Where a view came from: a `?ref=` tag we put on our own links, and the site that linked here. */
 export interface VisitSource {
   ref: string | null;

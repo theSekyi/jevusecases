@@ -1,4 +1,13 @@
-import type { DatabaseBinding } from "./cloudflare.ts";
+export interface DatabaseStatement {
+  bind(...values: (string | number | null)[]): DatabaseStatement;
+  all<T>(): Promise<{ results: T[] }>;
+  run(): Promise<{ meta: { changes: number } }>;
+}
+
+export interface DatabaseBinding {
+  prepare(query: string): DatabaseStatement;
+  batch(statements: DatabaseStatement[]): Promise<{ results: Record<string, unknown>[]; meta: { changes: number } }[]>;
+}
 
 type Value = string | number | null;
 type Visit = { country: string | null; path: string; visitorHash: string | null; ref: string | null; referrerHost: string | null };
@@ -7,6 +16,9 @@ type Click = { kind: string; projectId: string | null; host: string | null; path
 // UTC epoch microseconds preserve PostgreSQL precision. Contemporary values are safe JS integers.
 export const nowMicros = () => Date.now() * 1000;
 export const isoMicros = (value: number) => new Date(value / 1000).toISOString();
+
+/** One page load can arrive as several requests, and a click can be a double-click. Repeats inside this are one. */
+const DUPLICATE_WINDOW_MICROS = 3_000_000;
 
 /** The shared D1 persistence boundary. Single INSERT ... SELECT statements serialize deduplication. */
 export class D1Store {
@@ -21,7 +33,7 @@ export class D1Store {
       SELECT ?,?,?,?,?,? WHERE NOT EXISTS (
         SELECT 1 FROM visitor_events WHERE created_at > ? AND
         ((? IS NOT NULL AND visitor_hash = ?) OR (? IS NULL AND visitor_hash IS NULL AND country IS ?)))`,
-    visit.country, visit.path, visit.visitorHash, visit.ref, visit.referrerHost, at, at - 3_000_000,
+    visit.country, visit.path, visit.visitorHash, visit.ref, visit.referrerHost, at, at - DUPLICATE_WINDOW_MICROS,
     visit.visitorHash, visit.visitorHash, visit.visitorHash, visit.country);
   }
 
@@ -30,7 +42,7 @@ export class D1Store {
       SELECT ?,?,?,?,?,? WHERE NOT EXISTS (
         SELECT 1 FROM link_clicks WHERE created_at > ? AND visitor_hash = ? AND kind = ? AND project_id IS ?)`,
     click.visitorHash, click.kind, click.projectId, click.host, click.path, at,
-    at - 3_000_000, click.visitorHash, click.kind, click.projectId);
+    at - DUPLICATE_WINDOW_MICROS, click.visitorHash, click.kind, click.projectId);
   }
 
   async recentVisits(windowMs: number, limit: number) {

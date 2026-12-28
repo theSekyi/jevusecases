@@ -42,7 +42,7 @@ jobs:
       # tsc needs the route types Next.js generates, and a clean checkout has none.
       - run: npx next typegen
       - run: npx tsc --noEmit
-      - run: npm run cf:build
+      - run: npm run build
       # The recovery point comes first: if a migration has to be undone, restore the database to this bookmark.
       - name: Record recovery points and pending migrations
         env:

@@ -2,11 +2,6 @@ import { LINK_KIND_LABELS, MAX_LINK_ROWS, MIN_LINK_CLICKERS, isLinkKind, type Li
 import { sourceLink } from "@/lib/projectLinks";
 import type { Project } from "@/lib/projectSchema";
 
-/** A repeat of the same click by the same visitor inside this is one click: a double-click, or a nervous second press. */
-export const DUPLICATE_CLICK_WINDOW_MS = 3000;
-
-// An arbitrary constant that only has to be the same on every instance, and different from the page-view lock.
-
 /** The site a click leads to, worked out from our own data. The browser never says where a link goes. */
 export function clickHost(kind: LinkKind, project: Pick<Project, "github" | "website" | "source_tweet" | "author"> | null): string | null {
   const url = (() => {
@@ -33,10 +28,6 @@ export function clickHost(kind: LinkKind, project: Pick<Project, "github" | "web
   }
 }
 
-/**
- * Records one click unless the same visitor made the same click a moment ago. A click needs a visitor hash:
- * without one there is no telling people apart, and every click would have to count as its own person.
- */
 export interface KindRow {
   kind: LinkKind | "other";
   label: string;

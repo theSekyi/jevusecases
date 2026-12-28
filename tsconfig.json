@@ -38,7 +38,6 @@
     "**/*.mts"
   ],
   "exclude": [
-    "node_modules",
-    ".cloudflare-build"
+    "node_modules"
   ]
 }

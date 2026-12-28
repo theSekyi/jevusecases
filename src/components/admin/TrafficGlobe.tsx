@@ -16,7 +16,7 @@ import {
 } from "@/lib/globe";
 import { beginTurn, createMotion, dragBy, endDrag, startDrag, stepMotion, type MotionState } from "@/lib/globeMotion";
 import { COUNTRY_SHAPES, GRATICULE, SHAPE_BY_CODE } from "@/lib/globeShapes";
-import type { TrafficRow } from "@/lib/trafficStats";
+import type { TrafficRow } from "@/lib/trafficSummary";
 import { countryCodeToFlag, countryName } from "@/lib/visitorFormat";
 
 const MARGIN = 6;

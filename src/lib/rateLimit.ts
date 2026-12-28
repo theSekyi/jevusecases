@@ -20,21 +20,6 @@ export function normalizeIp(ip: string): string {
     .join(":");
 }
 
-/**
- * The first entry in x-forwarded-for is whatever the client claimed and is trivially spoofable.
- * The last entry is the one Vercel's own edge appends for the actual connecting peer, so that's
- * the one worth rate-limiting on. IPv6 addresses collapse to their /64.
- */
-export function clientIp(source: { headers: { get(name: string): string | null } }): string {
-  if (process.env.DATABASE_PROVIDER === "d1") {
-    const ip = source.headers.get("cf-connecting-ip")?.trim();
-    return ip ? normalizeIp(ip) : "unknown";
-  }
-  const chain = source.headers.get("x-forwarded-for")?.split(",");
-  const ip = chain?.[chain.length - 1]?.trim();
-  return ip ? normalizeIp(ip) : "unknown";
-}
-
 /** Caps how many distinct keys this limiter tracks at once, so a flood of one-off keys can't grow the map forever. */
 const MAX_TRACKED_KEYS = 10_000;
 

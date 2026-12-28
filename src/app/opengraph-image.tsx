@@ -2,6 +2,7 @@ import { getProjects } from "@/lib/projects";
 import { SHARE_CARD_SIZE, shareCard } from "@/lib/shareCard";
 
 export const alt = "jevusecases: what people are shipping with Jev";
+export const dynamic = "force-static";
 export const size = SHARE_CARD_SIZE;
 export const contentType = "image/png";
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { TrafficSources } from "../admin/TrafficSources";
 import { MIN_SOURCE_VISITORS } from "@/lib/sourceRules";
-import type { SourcesSummary } from "@/lib/trafficSources";
+import type { SourcesSummary } from "@/lib/sourceSummary";
 import { TRAFFIC_WINDOW_DAYS } from "@/lib/visitorFormat";
 
 const summary: SourcesSummary = {
