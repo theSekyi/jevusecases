@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import worker, { createWorker } from "../../worker";
@@ -27,6 +27,7 @@ beforeAll(async () => {
   await DB.batch(statements.map(statement => DB.prepare(statement)));
 });
 beforeEach(async () => { await DB.batch([DB.prepare("DELETE FROM visitor_events"), DB.prepare("DELETE FROM link_clicks")]); });
+afterEach(() => { vi.unstubAllGlobals(); });
 afterAll(() => runtime.dispose());
 
 test("a public navigation stores the stable hash and only the referring host", async () => {
@@ -101,4 +102,176 @@ test("a signed identity needs the D1 allowlist, and revocation immediately denie
   expect(login.headers.get("location")).toBe("/admin");
   await store.revokeAdmin("owner@example.com");
   expect((await get("/api/admin")).status).toBe(401);
+});
+
+const rows = async (query: string) => (await DB.prepare(query).all()).results;
+const click = (body: unknown, extra: Record<string, string> = {}, overrides = {}) =>
+  call("/api/link-click", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: extra }, overrides);
+
+test("a visit from inside the site is internal, and a repeat within seconds is one visit", async () => {
+  await call("/submit", { headers: { referer: "https://www.jevusecases.com/" } });
+  await call("/submit", { headers: { referer: "https://www.jevusecases.com/" } });
+  expect(await rows("SELECT path,referrer_host FROM visitor_events")).toEqual([{ path: "/submit", referrer_host: "(internal)" }]);
+});
+test("a known project page is a visit, and a page that does not exist is not", async () => {
+  await call("/p/jevnql-0c3246ad");
+  await call("/p/no-such-project", { headers: { "cf-connecting-ip": "192.0.2.11" } });
+  await call("/made/up", { headers: { "cf-connecting-ip": "192.0.2.12" } });
+  expect(await rows("SELECT path FROM visitor_events")).toEqual([{ path: "/p/jevnql-0c3246ad" }]);
+});
+test("a page still loads when recording the visit fails", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const broken = { prepare() { throw new Error("D1 unavailable"); }, batch() { throw new Error("D1 unavailable"); } };
+  expect((await call("/privacy", {}, { DB: broken })).status).toBe(200);
+});
+test.each([
+  ["https://www.jevusecases.com/submit?x=1", "/submit"],
+  ["https://www.jevusecases.com/privacy#top", "/privacy"],
+  ["https://www.jevusecases.com/p/jevnql-0c3246ad?ref=x-share", "/p/jevnql-0c3246ad"],
+  ["https://evil.example/", null],
+  ["https://www.jevusecases.com/p/no-such-project", null],
+  ["https://www.jevusecases.com/p/%E0%A4%A", null],
+  ["https://www.jevusecases.com/admin/traffic", null],
+  ["not a url", null],
+])("a click from %s stores the page as %s", async (referer, path) => {
+  expect((await click({ kind: "submit" }, { referer })).status).toBe(204);
+  expect(await rows("SELECT kind,project_id,host,path FROM link_clicks")).toEqual([{ kind: "submit", project_id: null, host: null, path }]);
+});
+test.each([
+  ["an unknown kind", { kind: "made_up" }],
+  ["a kind in the wrong case", { kind: "SOURCE", project: "jevnql-0c3246ad" }],
+  ["an unknown project", { kind: "source", project: "no-such-project" }],
+  ["a project kind with no project", { kind: "source" }],
+  ["a site-wide kind that names a project", { kind: "submit", project: "jevnql-0c3246ad" }],
+  ["a project id that is not a string", { kind: "source", project: 7 }],
+  ["an empty project id", { kind: "source", project: "" }],
+  ["a prototype key as a project id", { kind: "source", project: "__proto__" }],
+  ["a body with no kind", {}],
+  ["a body that is not an object", ["source"]],
+  ["null", null],
+  ["text that is not JSON", "kind=submit"],
+  ["an empty body", ""],
+])("a click with %s is rejected and stores nothing", async (_name, body) => {
+  expect((await click(body)).status).toBe(400);
+  expect(await rows("SELECT * FROM link_clicks")).toEqual([]);
+});
+test("a click body is limited in bytes, not characters", async () => {
+  expect((await click(`{"kind":"submit","project":"${"\u00e9".repeat(250)}"}`)).status).toBe(413);
+});
+test("a click sent from another site is refused", async () => {
+  expect((await click({ kind: "submit" }, { "sec-fetch-site": "cross-site" })).status).toBe(403);
+  expect((await click({ kind: "submit" }, { "sec-fetch-site": "same-site" })).status).toBe(403);
+  expect(await rows("SELECT * FROM link_clicks")).toEqual([]);
+});
+test.each([
+  ["a crawler", { "user-agent": "Googlebot/2.1" }, {}],
+  ["the admin", { cookie: "CF_Authorization=opaque" }, {}],
+  ["a preview deployment", {}, { APP_ENV: "preview" }],
+  ["a visitor who cannot be hashed", {}, { VISITOR_HASH_SECRET: "" }],
+])("a click from %s is answered normally and not stored", async (_name, extra, overrides) => {
+  expect((await click({ kind: "submit" }, extra as Record<string, string>, overrides)).status).toBe(204);
+  expect(await rows("SELECT * FROM link_clicks")).toEqual([]);
+});
+test("one address is limited to 60 clicks a minute, whatever else others and bad requests do", async () => {
+  const from = (ip: string, body: unknown = { kind: "submit" }) => click(body, { "cf-connecting-ip": ip });
+  await Promise.all(Array.from({ length: 80 }, () => from("198.51.100.20", { kind: "made_up" })));
+  await Promise.all(Array.from({ length: 60 }, () => from("198.51.100.7")));
+  expect((await from("198.51.100.7")).status).toBe(429);
+  expect((await from("198.51.100.8")).status).toBe(204);
+  expect((await from("198.51.100.20")).status).toBe(204);
+});
+test("a click is answered with an error when the database fails", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const broken = { prepare() { throw new Error("D1 unavailable"); }, batch() { throw new Error("D1 unavailable"); } };
+  expect((await click({ kind: "submit" }, {}, { DB: broken })).status).toBe(502);
+});
+
+test("the live feed returns recent visits with a flag, newest first, and never a hash", async () => {
+  const store = new D1Store(DB);
+  await store.recordVisit({ country: "GB", path: "/submit", visitorHash: "one", ref: null, referrerHost: "(direct)" }, Date.now() * 1000 - 2_000_000);
+  await store.recordVisit({ country: null, path: "/", visitorHash: "two", ref: null, referrerHost: "(direct)" }, Date.now() * 1000 - 1_000_000);
+  const response = await call("/api/visitor-events", { headers: { "cf-connecting-ip": "192.0.2.50" } });
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(await response.json()).toEqual({ events: [
+    { id: expect.any(Number), country: null, flag: null, path: "/", createdAt: expect.any(String) },
+    { id: expect.any(Number), country: "GB", flag: "\ud83c\uddec\ud83c\udde7", path: "/submit", createdAt: expect.any(String) },
+  ] });
+});
+test("the live feed is limited to 30 polls a minute per address", async () => {
+  const poll = (ip: string) => call("/api/visitor-events", { headers: { "cf-connecting-ip": ip } });
+  await Promise.all(Array.from({ length: 30 }, () => poll("192.0.2.60")));
+  expect((await poll("192.0.2.60")).status).toBe(429);
+  expect((await poll("192.0.2.61")).status).toBe(200);
+});
+
+const submission = {
+  name: "jev-guard", description: "Security classifier for coding-agent tool calls.",
+  category: "security / guardrails", sourceLink: "https://github.com/leepokai/jev-guard",
+};
+const submit = (body: unknown, ip: string) => call("/api/submit", {
+  method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "cf-connecting-ip": ip },
+}, { SUBMISSIONS_ENABLED: "true", GITHUB_SUBMIT_TOKEN: "fixture-token" });
+
+/** A small GitHub: branches exist once created, a file needs its branch, and a pull request needs both. */
+function fakeGitHub({ refusePullRequests = false } = {}) {
+  const branches = new Map<string, Record<string, string>>([["main", {}]]);
+  const pulls: { title: string; head: string }[] = [];
+  const answer = (status: number, body: unknown = {}) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+  vi.stubGlobal("fetch", async (address: string, init: RequestInit = {}) => {
+    const path = new URL(address).pathname.replace("/repos/theSekyi/jevusecases", "");
+    const body = init.body ? JSON.parse(String(init.body)) : {};
+    if (path === "/git/ref/heads/main") return answer(200, { object: { sha: "base" } });
+    if (path === "/git/refs") { branches.set(body.ref.replace("refs/heads/", ""), {}); return answer(201); }
+    if (path.startsWith("/contents/")) {
+      const files = branches.get(body.branch);
+      if (!files) return answer(404);
+      files[path.replace("/contents/", "")] = Buffer.from(body.content, "base64").toString("utf8");
+      return answer(201);
+    }
+    if (path === "/pulls") {
+      if (refusePullRequests || !branches.has(body.head)) return answer(422);
+      pulls.push({ title: body.title, head: body.head });
+      return answer(201, { html_url: `https://github.com/theSekyi/jevusecases/pull/${pulls.length}` });
+    }
+    if (init.method === "DELETE") { branches.delete(path.replace("/git/refs/heads/", "")); return answer(204); }
+    return answer(404);
+  });
+  return { branches, pulls };
+}
+
+test("a valid submission opens a pull request that holds the entry", async () => {
+  const github = fakeGitHub();
+  const response = await submit(submission, "203.0.113.1");
+  expect(response.status).toBe(201);
+  expect(await response.json()).toEqual({ success: true, prUrl: "https://github.com/theSekyi/jevusecases/pull/1" });
+  expect(github.pulls).toEqual([{ title: "Add submitted project: jev-guard", head: expect.stringMatching(/^submission\/jev-guard-/) }]);
+  const [entry] = Object.values(github.branches.get(github.pulls[0].head)!);
+  expect(JSON.parse(entry)).toMatchObject({ project: "jev-guard", github: "https://github.com/leepokai/jev-guard" });
+});
+test.each([
+  ["a missing name", { ...submission, name: "" }, "validation_failed"],
+  ["a source on a host that is not allowed", { ...submission, sourceLink: "https://evil.example.com/malware" }, "validation_failed"],
+  ["text that is not JSON", "not json", "invalid_json"],
+])("a submission with %s is rejected without reaching GitHub", async (_name, body, error) => {
+  const github = fakeGitHub();
+  const response = await submit(body, "203.0.113.2");
+  expect(response.status).toBe(400);
+  expect((await response.json()).error).toBe(error);
+  expect([...github.branches.keys()]).toEqual(["main"]);
+});
+test("a submission GitHub refuses is reported, and its branch is removed", async () => {
+  const github = fakeGitHub({ refusePullRequests: true });
+  expect((await submit(submission, "203.0.113.3")).status).toBe(502);
+  expect([...github.branches.keys()]).toEqual(["main"]);
+});
+test("one address can submit five times an hour, counted by its real address and not a forwarded one", async () => {
+  fakeGitHub();
+  for (const _ of Array(5)) expect((await submit(submission, "203.0.113.4")).status).toBe(201);
+  const spoofed = await call("/api/submit", { method: "POST", body: JSON.stringify(submission),
+    headers: { "cf-connecting-ip": "203.0.113.4", "x-forwarded-for": "9.9.9.9" } }, { SUBMISSIONS_ENABLED: "true", GITHUB_SUBMIT_TOKEN: "fixture-token" });
+  expect(spoofed.status).toBe(429);
+  expect((await submit(submission, "203.0.113.5")).status).toBe(201);
+});
+test("a submission is too large past 32 KB", async () => {
+  expect((await submit("x".repeat(32_769), "203.0.113.6")).status).toBe(413);
 });

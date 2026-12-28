@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         <Section title="WHAT IT RECORDS">
           <p>For each page you open, the site records:</p>
           <ul className="list-disc pl-5">
-            <li>the page you opened, as typed in the address, including pages that do not exist</li>
+            <li>the page you opened, if it is one of the site&apos;s own pages</li>
             <li>your country, when the hosting platform can work it out from your IP address</li>
             <li>the time</li>
             <li>
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
             follow you to other sites. It uses no advertising and no third-party analytics.
           </p>
           <p>
-            Your IP address is used while your request is handled. The hosting platform, Vercel, receives it with every
+            Your IP address is used while your request is handled. The hosting platform, Cloudflare, receives it with every
             request. The site also holds it in server memory for a short time to limit abuse, and it is not written to
             the database.
           </p>
@@ -99,8 +99,10 @@ export default function PrivacyPage() {
 
         <Section title="WHO HANDLES THE DATA">
           <p>
-            Vercel hosts the site and works out your country. Neon stores the visit and click records. GitHub holds submissions.
-            Emails to the address below pass through the domain registrar&apos;s forwarding and the owner&apos;s email provider. Vercel, Neon and GitHub are based in the United States. Visit records are kept until they are deleted. There is no
+            Cloudflare hosts the site, works out your country, and stores the visit and click records. GitHub holds submissions.
+            The site moved to Cloudflare in October 2026. Its earlier database provider, Neon, still holds a copy of the
+            records made before then, until that copy is deleted.
+            Emails to the address below pass through the domain registrar&apos;s forwarding and the owner&apos;s email provider. Cloudflare, Neon and GitHub are based in the United States. Visit records are kept until they are deleted. There is no
             automatic deletion yet.
           </p>
         </Section>

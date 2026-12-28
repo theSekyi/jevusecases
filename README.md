@@ -8,10 +8,16 @@ A directory of real projects, filtered by what they replace, whether they've bee
 
 ```bash
 npm install
-npm run dev
+npm run dev         # pages only, with hot reload, on http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+`npm run dev` has no API, so the live feed stays empty and the submit form reports an error. To run the whole site, build it and start the Worker over the result:
+
+```bash
+npm run build       # writes every page and share image to out/
+npx wrangler d1 migrations apply DB --local   # once, to create the local database
+npm run cf:preview
+```
 
 The data the site renders (`src/data/projects.json`) is generated from `src/data/entries/*/entry.json` automatically before `dev`/`build`/`test` — it's gitignored, so there's nothing to keep in sync by hand. See [CONTRIBUTING.md](CONTRIBUTING.md) to add an entry.
 
@@ -21,25 +27,21 @@ npm run lint        # lint
 npx tsc --noEmit    # typecheck
 ```
 
-## Cloudflare migration
+## Hosting
 
-Cloudflare serves a static export of the public Next.js site. A small Worker handles admin identity, analytics and submissions. D1 stores analytics and the admin allowlist. Production runs on Cloudflare at `www.jevusecases.com`; apex redirects to that hostname. Vercel and Neon are retained as a frozen rollback origin during the retirement window.
+The site runs on Cloudflare at `www.jevusecases.com`; the bare domain redirects there. `next build` exports every public page as a static file. A small Worker (`src/worker.ts`) serves those files and handles admin identity, analytics and submissions. D1 stores analytics and the admin allowlist.
 
 ```bash
-npm run cf:build                  # Export public pages and share images
-npm run cf:preview                # Run the Worker and assets locally
-npm run cf:deploy:preview         # Deploy the prepared preview
+npm run cf:deploy:preview         # Deploy the built site to preview
 npm run db:migrate:preview        # Apply preview D1 schema changes
 npm run admin:d1 -- lookup <IP> preview
 ```
-
-The build generates `.cloudflare-build/out` and `src/data/worker-projects.json`. Both are ignored. The original Next.js server remains available for the rollback period.
 
 Preview excludes analytics writes and disables submissions. It uses an isolated D1 database. Production uses `wrangler.production.jsonc` with writes and submissions enabled. Production workers.dev is disabled; zone routes serve both public hostnames.
 
 Admin access requires a signed Cloudflare Access token and an active D1 admin record on every request. Configure `ACCESS_ISSUER` and `ACCESS_AUD` for the Access application. Protect both `/admin` and `/api/admin`; direct Worker requests without a valid token fail closed. `/admin/login` redirects an authenticated administrator to `/admin`. Access handles email codes and logout.
 
-Set `VISITOR_HASH_SECRET` and `GITHUB_SUBMIT_TOKEN` through Wrangler secrets. Preserve the existing visitor secret during migration so historical hashes remain consistent. Keep production credentials outside the repository and build directory.
+Set `VISITOR_HASH_SECRET` and `GITHUB_SUBMIT_TOKEN` through Wrangler secrets. Never change the visitor secret: the hashes already stored would stop matching. Keep production credentials outside the repository and build directory.
 
 ```bash
 npm run admin:d1 -- invite <email> production
@@ -64,9 +66,7 @@ To undo a release:
 
 A rollback does not touch the database, so a migration must stay compatible with the version before it. If the data has to go back too, that step also logged a bookmark for `npx wrangler d1 time-travel restore DB --bookmark <id> --config wrangler.production.jsonc`. A restore replaces the whole database: visits and clicks since the bookmark are lost, and administrators revoked and visitor records deleted since then come back. Repeat those revocations and deletions before reopening admin access.
 
-`scripts/migration-data.ts` snapshots Neon in a consistent transaction, converts timestamps to UTC epoch microseconds, and checks per-table record hashes after import. `scripts/restore-neon.ts` reconciles D1 updates and deletions in a PostgreSQL transaction and revokes old sessions. Run rollback only while both hosts have writes disabled.
-
-Cutover was verified at 2026-10-08T10:22:47Z. Retain the old Vercel deployment and Neon data until at least 2026-10-15T10:22:47Z. Delete only resources with confirmed JEV ownership.
+The site ran on Vercel and Neon until 2026-10-08. The server build that could go back there has been removed from this repository. The old Vercel deployment and Neon data still exist: delete only what is confirmed to belong to this site.
 
 ## Sharing links
 
