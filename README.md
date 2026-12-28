@@ -49,7 +49,20 @@ npm run admin:d1 -- delete-visitor <IP> production
 
 An invitation also needs an explicit matching Access policy. Revocation takes effect at the next allowlist check and deletes legacy sessions.
 
-The deployment workflow runs validation, builds assets, applies D1 migrations and deploys the selected environment. Configure a scoped `CLOUDFLARE_API_TOKEN` in each GitHub environment before using it. The workflow is prepared for main-branch production deployments and manual preview or production deployments, but it is not operational until a deployment credential is configured. No deployment credential is stored in GitHub while the owner decides between local deployment and GitHub environment secrets.
+Every push to `main` runs the deployment workflow: tests, lint, type check, static build, D1 migrations, deploy. **A merge therefore changes production, and applies any new file in `migrations/` first.** The workflow stops before doing anything if the target environment has no `CLOUDFLARE_API_TOKEN`. Its last step fails unless the version it uploaded is serving all traffic and the public pages come from that build.
+
+Before adding the production token:
+
+1. Restrict the GitHub `Production` environment to the `main` branch (Settings, Environments, Deployment branches). Without this, a workflow edited on another branch could read the token.
+2. Create a token limited to D1 and Workers scripts on this account and Workers routes on the `jevusecases.com` zone. Cloudflare cannot limit it to one Worker, so do not put the same kind of token in `Preview` unless that environment is restricted to `main` too.
+3. Run `npx wrangler d1 migrations list DB --remote --config wrangler.production.jsonc`. If it lists `0001_initial.sql`, the tables were created without a migration record: fix that first, because applying the file again fails.
+
+To undo a release:
+
+1. Find what is running: `npx wrangler deployments status --config wrangler.production.jsonc`. If the workflow failed before its deploy step, the previous version is still live and needs no rollback. Check the "Apply migrations" step separately: it runs before the deploy, so the database may have changed.
+2. Take the earlier version ID from the workflow's "Record recovery points" step and run `npx wrangler rollback <version-id> --config wrangler.production.jsonc`. Always pass the ID: without one, Wrangler picks the deployment before the active one, which may not be the one you want.
+
+A rollback does not touch the database, so a migration must stay compatible with the version before it. If the data has to go back too, that step also logged a bookmark for `npx wrangler d1 time-travel restore DB --bookmark <id> --config wrangler.production.jsonc`. A restore replaces the whole database: visits and clicks since the bookmark are lost, and administrators revoked and visitor records deleted since then come back. Repeat those revocations and deletions before reopening admin access.
 
 `scripts/migration-data.ts` snapshots Neon in a consistent transaction, converts timestamps to UTC epoch microseconds, and checks per-table record hashes after import. `scripts/restore-neon.ts` reconciles D1 updates and deletions in a PostgreSQL transaction and revokes old sessions. Run rollback only while both hosts have writes disabled.
 
