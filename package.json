@@ -52,12 +52,12 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
     "jsdom": "^29.1.1",
-    "miniflare": "^5.20261006.0-alpha",
+    "miniflare": "^5.20261217.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.0.1",
     "world-countries": "^5.1.0",
-    "wrangler": "4.148.0"
+    "wrangler": "4.177.0"
   }
 }
