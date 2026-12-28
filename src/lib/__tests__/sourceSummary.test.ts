@@ -1,17 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  MAX_NAMED_ROWS,
-  MIN_SOURCE_VISITORS,
-  getTrafficSources,
-  sourceName,
-  summarizeSources,
-  type SourceCounts,
-} from "../trafficSources";
-import { TRAFFIC_WINDOW_DAYS } from "../visitorFormat";
-import { DIRECT_SOURCE, INTERNAL_SOURCE } from "../visitorEvents";
-
-const sqlMock = vi.fn();
-vi.mock("@/lib/db", () => ({ db: () => sqlMock }));
+import { describe, expect, test } from "vitest";
+import { MAX_NAMED_ROWS, MIN_SOURCE_VISITORS } from "../sourceRules";
+import { sourceName, summarizeSources, type SourceCounts } from "../sourceSummary";
+import { DIRECT_SOURCE, INTERNAL_SOURCE } from "../visitorRules";
 
 const MIN = MIN_SOURCE_VISITORS;
 const from = (referrerHost: string | null, visitors: number, ref: string | null = null): SourceCounts => ({ ref, referrerHost, visitors });
@@ -206,77 +196,3 @@ describe("summarizeSources", () => {
   });
 });
 
-describe("getTrafficSources", () => {
-  const since = "2026-09-19T10:00:00.000Z";
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-20T10:00:00.000Z"));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    sqlMock.mockReset();
-  });
-
-  const statementOf = (call: unknown[]) => (call[0] as string[]).join("?").replace(/\s+/g, " ").trim();
-
-  test("says it is collecting until an arrival has been recorded with a source", async () => {
-    sqlMock.mockResolvedValueOnce([{ since: null }]);
-
-    const summary = await getTrafficSources();
-
-    expect(summary).toEqual({ visitors: 0, rows: [], partialSince: null, collecting: true });
-    expect(sqlMock).toHaveBeenCalledTimes(1);
-  });
-
-  test("counts distinct visitors per tag and host over the window, from when arrivals began to be marked, leaving out internal clicks", async () => {
-    sqlMock.mockResolvedValueOnce([{ since }]).mockResolvedValueOnce([
-      { ref: null, referrer_host: "t.co", visitors: 6 },
-      { ref: "launch", referrer_host: "t.co", visitors: 4 },
-    ]);
-
-    const summary = await getTrafficSources();
-
-    expect(statementOf(sqlMock.mock.calls[0])).toContain("min(created_at)");
-    const [, ...firstValues] = sqlMock.mock.calls[0];
-    expect(firstValues).toEqual([INTERNAL_SOURCE, DIRECT_SOURCE]);
-
-    const query = statementOf(sqlMock.mock.calls[1]);
-    expect(query).toContain("count(DISTINCT visitor_hash)");
-    expect(query).toContain("FILTER (WHERE visitor_hash IS NULL)");
-    expect(query).toContain("GROUP BY ref, referrer_host");
-    expect(query).toMatch(/created_at > now\(\) - \(\?::text \|\| ' days'\)::interval/);
-    expect(query).toMatch(/created_at >= \?::timestamptz/);
-    expect(query).toMatch(/referrer_host <> \?/);
-    const [, ...values] = sqlMock.mock.calls[1];
-    expect(values).toEqual([TRAFFIC_WINDOW_DAYS, since, INTERNAL_SOURCE]);
-
-    expect(summary.rows).toEqual([
-      { kind: "site", label: "X", visitors: 6 },
-      { kind: "tag", label: "launch", via: "X", visitors: 4 },
-    ]);
-    expect(summary.collecting).toBe(false);
-  });
-
-  test("says the numbers are partial when arrival tracking began inside the window", async () => {
-    sqlMock.mockResolvedValueOnce([{ since }]).mockResolvedValueOnce([]);
-
-    expect((await getTrafficSources()).partialSince).toBe(since);
-  });
-
-  test("says nothing about partial data once tracking is older than the window", async () => {
-    sqlMock.mockResolvedValueOnce([{ since: "2026-09-01T10:00:00.000Z" }]).mockResolvedValueOnce([]);
-
-    expect((await getTrafficSources()).partialSince).toBeNull();
-  });
-
-  test("selects no page paths, countries or raw visitor hashes", async () => {
-    sqlMock.mockResolvedValueOnce([{ since }]).mockResolvedValueOnce([]);
-
-    await getTrafficSources();
-
-    const selected = statementOf(sqlMock.mock.calls[1]).split(" FROM ")[0].replace(/count\(\*\)/g, "").replace(/count\(DISTINCT visitor_hash\)/g, "");
-    expect(selected).not.toMatch(/\bpath\b|\bcountry\b|\*|visitor_hash,/);
-  });
-});

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { LinkClickSummary } from "@/lib/linkClicks";
-import type { SourcesSummary } from "@/lib/trafficSources";
-import type { TrafficSummary } from "@/lib/trafficStats";
+import type { LinkClickSummary } from "@/lib/clickSummary";
+import type { SourcesSummary } from "@/lib/sourceSummary";
+import type { TrafficSummary } from "@/lib/trafficSummary";
 import { TrafficDashboard } from "../admin/TrafficDashboard";
 
 // The real globe needs a canvas; what matters here is what the dashboard hands it.

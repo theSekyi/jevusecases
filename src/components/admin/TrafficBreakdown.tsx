@@ -1,5 +1,5 @@
 import { countryCodeToFlag, countryName, formatShare, TRAFFIC_WINDOW_DAYS } from "@/lib/visitorFormat";
-import type { TrafficRow, TrafficSummary } from "@/lib/trafficStats";
+import type { TrafficRow, TrafficSummary } from "@/lib/trafficSummary";
 
 function labelFor(row: TrafficRow): { flag: string; name: string } {
   if (row.kind === "country") return { flag: countryCodeToFlag(row.country) ?? "🌐", name: countryName(row.country) };

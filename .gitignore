@@ -52,9 +52,9 @@ CLAUDE.md
 .env*.local
 
 # Cloudflare build output, local state, and secrets
-/.open-next/
 /.wrangler/
+/.open-next/
+/.cloudflare-build/
 .dev.vars*
 
-.cloudflare-build/
 src/data/worker-projects.json

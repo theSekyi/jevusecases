@@ -18,7 +18,7 @@ import {
   shortestTurn,
   tooltipPosition,
 } from "../globe";
-import type { TrafficRow } from "../trafficStats";
+import type { TrafficRow } from "../trafficSummary";
 
 const rows: TrafficRow[] = [
   { kind: "country", country: "GB", views: 100, visitors: 20 },

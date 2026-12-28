@@ -11,7 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
-    // OpenNext and Wrangler generate third-party code and runtime state.
+    // Wrangler generates runtime state. The other two are left over from earlier builds in older checkouts.
     ".open-next/**",
     ".cloudflare-build/**",
     ".wrangler/**",

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import type { LinkClickSummary } from "@/lib/linkClicks";
+import type { LinkClickSummary } from "@/lib/clickSummary";
 import { MIN_LINK_CLICKERS } from "@/lib/linkKinds";
 import { TRAFFIC_WINDOW_DAYS } from "@/lib/visitorFormat";
 import { LinkClicks } from "../admin/LinkClicks";

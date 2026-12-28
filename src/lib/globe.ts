@@ -1,5 +1,5 @@
 import data from "@/data/globe-countries.json";
-import type { TrafficRow } from "@/lib/trafficStats";
+import type { TrafficRow } from "@/lib/trafficSummary";
 
 const SHAPE_CODES = data.numeric as Record<string, string>;
 const SHAPE_NAMES = data.names as Record<string, string>;

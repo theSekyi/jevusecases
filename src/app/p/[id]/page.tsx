@@ -7,10 +7,10 @@ import { VisitorFeed } from "@/components/VisitorFeed";
 import { getProjects } from "@/lib/projects";
 import { projectUrl } from "@/lib/site";
 
-// Each page renders on its first visit and is then cached. Prerendering all of them made every build
-// write ~1,400 copies of the whole gallery. An id that is not an entry gets a 404 from notFound() below.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
-  return [];
+  return getProjects().map((project) => ({ id: project.id }));
 }
 
 function findProject(id: string) {

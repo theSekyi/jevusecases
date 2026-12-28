@@ -5,7 +5,7 @@ import { TrafficGlobe, type GlobeFocus } from "../admin/TrafficGlobe";
 import { GLOBE_COLORS, centreOf, heatColor, markerRadius, rotationFor } from "@/lib/globe";
 import { COUNTRY_SHAPES } from "@/lib/globeShapes";
 import { IDLE_BEFORE_ROTATING_MS, STALE_FLING_MS } from "@/lib/globeMotion";
-import type { TrafficRow } from "@/lib/trafficStats";
+import type { TrafficRow } from "@/lib/trafficSummary";
 
 const SIZE = 400;
 

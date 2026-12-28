@@ -4,12 +4,12 @@ import PrivacyPage from "../privacy/page";
 import { Footer } from "@/components/Footer";
 
 describe("privacy page", () => {
-  test("says what is recorded per page view, including pages that don't exist", () => {
+  test("says what is recorded per page view, and that only the site's own pages count", () => {
     render(<PrivacyPage />);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("What this site records about you");
     expect(screen.getByText(/a one-way hash of your IP address/)).toBeInTheDocument();
-    expect(screen.getByText(/including pages that do not exist/)).toBeInTheDocument();
+    expect(screen.getByText(/the page you opened, if it is one of the site's own pages/)).toBeInTheDocument();
   });
 
   test("says the IP address is not kept in the database, but is used while handling the request and held briefly in memory", () => {
@@ -17,7 +17,7 @@ describe("privacy page", () => {
 
     expect(screen.getByText(/does not keep your IP address, your name/)).toBeInTheDocument();
     expect(screen.getByText(/holds it in server memory for a short time/)).toBeInTheDocument();
-    expect(screen.getByText(/Vercel, receives it with every request/)).toBeInTheDocument();
+    expect(screen.getByText(/Cloudflare, receives it with every request/)).toBeInTheDocument();
   });
 
   test("says the referring site is recorded by hostname only, and that a ref tag is kept", () => {
@@ -60,7 +60,7 @@ describe("privacy page", () => {
     }
     expect(screen.getByText(/cannot be fully erased/)).toBeInTheDocument();
     expect(screen.getByText(/are based in the United States/)).toBeInTheDocument();
-    expect(screen.getByText(/pass through the domain registrar/)).toBeInTheDocument();
+    expect(screen.getByText(/pass through Cloudflare's email forwarding/)).toBeInTheDocument();
     expect(screen.getByText(/Information Commissioner/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "privacy@jevusecases.com" })).toHaveAttribute(
       "href",

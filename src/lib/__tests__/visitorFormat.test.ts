@@ -80,7 +80,7 @@ describe("browser-safe modules", () => {
     const { readFileSync } = await import("node:fs");
     for (const file of ["visitorFormat.ts", "sourceRules.ts"]) {
       const source = readFileSync(`src/lib/${file}`, "utf8");
-      expect(source, file).not.toMatch(/from\s+["'](@\/lib\/db|\.\/db|\.\.\/db|@neondatabase)/);
+      expect(source, file).not.toMatch(/from\s+["'][^"']*d1Store/);
     }
   });
 });

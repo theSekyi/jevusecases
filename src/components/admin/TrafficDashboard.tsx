@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { LinkClickSummary } from "@/lib/linkClicks";
-import type { SourcesSummary } from "@/lib/trafficSources";
-import type { TrafficSummary } from "@/lib/trafficStats";
+import type { LinkClickSummary } from "@/lib/clickSummary";
+import type { SourcesSummary } from "@/lib/sourceSummary";
+import type { TrafficSummary } from "@/lib/trafficSummary";
 import { LinkClicks } from "./LinkClicks";
 import { TrafficBreakdown } from "./TrafficBreakdown";
 import { TrafficGlobe, type GlobeFocus } from "./TrafficGlobe";
