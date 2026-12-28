@@ -57,7 +57,12 @@ Before adding the production token:
 2. Create a token limited to D1 and Workers scripts on this account and Workers routes on the `jevusecases.com` zone. Cloudflare cannot limit it to one Worker, so do not put the same kind of token in `Preview` unless that environment is restricted to `main` too.
 3. Run `npx wrangler d1 migrations list DB --remote --config wrangler.production.jsonc`. If it lists `0001_initial.sql`, the tables were created without a migration record: fix that first, because applying the file again fails.
 
-To undo a release, run `npx wrangler rollback --config wrangler.production.jsonc`. That does not touch the database, so a migration must stay compatible with the version before it. If data has to go back too, the workflow log holds a bookmark for `npx wrangler d1 time-travel restore DB --bookmark <id> --config wrangler.production.jsonc`; it also discards every visit and click recorded since.
+To undo a release:
+
+1. Find what is running: `npx wrangler deployments status --config wrangler.production.jsonc`. If the workflow failed before its deploy step, the previous version is still live and there is nothing to undo.
+2. Take the earlier version ID from the workflow's "Record recovery points" step and run `npx wrangler rollback <version-id> --config wrangler.production.jsonc`. Always pass the ID: without one, Wrangler picks the deployment before the active one, which may not be the one you want.
+
+A rollback does not touch the database, so a migration must stay compatible with the version before it. If the data has to go back too, that step also logged a bookmark for `npx wrangler d1 time-travel restore DB --bookmark <id> --config wrangler.production.jsonc`. A restore replaces the whole database: visits and clicks since the bookmark are lost, and administrators revoked and visitor records deleted since then come back. Repeat those revocations and deletions before reopening admin access.
 
 `scripts/migration-data.ts` snapshots Neon in a consistent transaction, converts timestamps to UTC epoch microseconds, and checks per-table record hashes after import. `scripts/restore-neon.ts` reconciles D1 updates and deletions in a PostgreSQL transaction and revokes old sessions. Run rollback only while both hosts have writes disabled.
 

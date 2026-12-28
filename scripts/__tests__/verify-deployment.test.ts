@@ -63,7 +63,17 @@ test("a bare domain that redirects to itself is reported", async () => {
       new Response(null, { status: 308, headers: { location: "https://jevusecases.com/privacy?ref=check" } }),
   });
   expect(await pageProblems(productionChecks("build-2"), looping)).toEqual([
-    "https://jevusecases.com/privacy?ref=check redirects to https://jevusecases.com/privacy, expected https://www.jevusecases.com/privacy?ref=check",
+    "https://jevusecases.com/privacy?ref=check redirects to https://jevusecases.com/privacy?ref=check, expected https://www.jevusecases.com/privacy?ref=check",
+  ]);
+});
+
+test("a redirect that changes the referral tag is reported", async () => {
+  const corrupted = site({
+    "https://jevusecases.com/privacy?ref=check": () =>
+      new Response(null, { status: 308, headers: { location: "https://www.jevusecases.com/privacy?ref=checkWRONG" } }),
+  });
+  expect(await pageProblems(productionChecks("build-2"), corrupted)).toEqual([
+    "https://jevusecases.com/privacy?ref=check redirects to https://www.jevusecases.com/privacy?ref=checkWRONG, expected https://www.jevusecases.com/privacy?ref=check",
   ]);
 });
 

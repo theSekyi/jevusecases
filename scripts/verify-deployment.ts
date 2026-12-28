@@ -32,8 +32,10 @@ export function versionProblems(active: ActiveDeployment, uploaded: string, mess
 interface PageCheck {
   url: string;
   status: number;
-  /** Start of the expected Location header. Access adds a signed query string, so only the address is fixed. */
+  /** The exact Location header. */
   location?: string;
+  /** The Location header without its query string, for Access, which signs a new query each time. */
+  locationWithoutQuery?: string;
   /** The page must contain this text. */
   contains?: string;
 }
@@ -47,7 +49,7 @@ export function productionChecks(buildId: string): PageCheck[] {
     { url: "https://www.jevusecases.com/p/does-not-exist", status: 404 },
     {
       url: "https://www.jevusecases.com/admin", status: 302,
-      location: "https://yellow-rain-d3b4.cloudflareaccess.com/cdn-cgi/access/login/www.jevusecases.com?",
+      locationWithoutQuery: "https://yellow-rain-d3b4.cloudflareaccess.com/cdn-cgi/access/login/www.jevusecases.com",
     },
     { url: "https://jevusecases.com/privacy?ref=check", status: 308, location: "https://www.jevusecases.com/privacy?ref=check" },
   ];
@@ -56,12 +58,13 @@ export function productionChecks(buildId: string): PageCheck[] {
 /** Requests each page and lists every answer that differs from what was expected. */
 export async function pageProblems(checks: PageCheck[], request: typeof fetch = fetch): Promise<string[]> {
   const problems: string[] = [];
-  for (const { url, status, location, contains } of checks) {
+  for (const { url, status, location, locationWithoutQuery, contains } of checks) {
     // This user agent matches the Worker's crawler rule, which keeps these requests out of the visitor numbers.
     const response = await request(url, { redirect: "manual", headers: { "User-Agent": "jevusecases-deploy-check-bot" } });
     const target = response.headers.get("location") ?? "";
     if (response.status !== status) problems.push(`${url} answered ${response.status}, expected ${status}`);
-    else if (location && !target.startsWith(location)) problems.push(`${url} redirects to ${target.split("?")[0]}, expected ${location}`);
+    else if (location && target !== location) problems.push(`${url} redirects to ${target}, expected ${location}`);
+    else if (locationWithoutQuery && target.split("?")[0] !== locationWithoutQuery) problems.push(`${url} does not redirect to ${locationWithoutQuery}`);
     else if (contains && !(await response.text()).includes(contains)) problems.push(`${url} does not come from build ${contains}`);
   }
   return problems;
