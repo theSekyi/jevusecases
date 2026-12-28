@@ -413,3 +413,17 @@ test("only people who opened a project count as following it", async () => {
   // Two of the three who opened it followed a link. Two is under the floor of three, so the number is withheld.
   expect((await adminData()).clicks.projects).toEqual([{ id: "jevnql-0c3246ad", name: "JevNQL", opened: 3, followed: null }]);
 });
+test("one person following a link repeatedly never makes its site nameable", async () => {
+  const store = new D1Store(DB);
+  const at = noon();
+  const press = (visitorHash: string, kind: string, host: string | null, time: number) =>
+    store.recordClick({ visitorHash, kind, projectId: "jevnql-0c3246ad", host, path: "/" }, time);
+  await press("ann", "project_open", null, at);
+  await press("ben", "project_open", null, at);
+  await press("cat", "project_open", null, at);
+  await press("ann", "source", "github.com", at);
+  await press("ann", "source", "github.com", at + 10_000_000);
+  await press("ann", "source", "github.com", at + 20_000_000);
+
+  expect((await adminData()).clicks.hosts).toEqual([]);
+});
