@@ -1,47 +1,99 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 /**
- * Proves what a deployment left running: the version Cloudflare serves must carry this commit in its message,
- * and the public pages must answer. A finished `wrangler deploy` shows neither.
+ * Proves what a deployment left running: the version Wrangler just uploaded serves all traffic, it carries this
+ * commit, and the public site answers with this build. A finished `wrangler deploy` shows none of these.
  *
- * Usage: node scripts/verify-deployment.ts <preview|production> <commit>
+ * Usage: node scripts/verify-deployment.ts <preview|production> <commit> <wrangler output file>
  */
-const [target, commit] = process.argv.slice(2);
-if (!["preview", "production"].includes(target) || !commit) {
-  throw new Error("Usage: node scripts/verify-deployment.ts <preview|production> <commit>");
-}
-const config = target === "production" ? "wrangler.production.jsonc" : "wrangler.jsonc";
-
-function wrangler(...args: string[]) {
-  return JSON.parse(execFileSync("npx", ["wrangler", ...args, "--config", config, "--json"], { encoding: "utf8" }));
+export interface ActiveDeployment {
+  versions: { version_id: string; percentage: number }[];
 }
 
-const { versions } = wrangler("deployments", "status") as { versions: { version_id: string; percentage: number }[] };
-if (versions.length !== 1 || versions[0].percentage !== 100) {
-  throw new Error(`Expected one version serving all traffic, found ${JSON.stringify(versions)}`);
+/** The version ID in the newline-delimited JSON that Wrangler writes to WRANGLER_OUTPUT_FILE_PATH. */
+export function uploadedVersion(output: string): string {
+  const entries = output.split("\n").filter(Boolean).map((line) => JSON.parse(line) as { type: string; version_id?: string });
+  const versionId = entries.findLast((entry) => entry.type === "deploy")?.version_id;
+  if (!versionId) throw new Error("Wrangler reported no deployed version");
+  return versionId;
 }
-const versionId = versions[0].version_id;
-const message = wrangler("versions", "view", versionId).annotations?.["workers/message"];
-if (message !== commit) throw new Error(`Active version ${versionId} was deployed from "${message}", not ${commit}`);
-console.log(`Version ${versionId} serves all ${target} traffic from ${commit}`);
 
-// Preview sits behind Cloudflare Access, so only production answers an anonymous request. The user agent
-// matches the Worker's crawler rule, which keeps these requests out of the visitor numbers.
-const pages: [string, number][] = [
-  ["https://www.jevusecases.com/", 200],
-  ["https://www.jevusecases.com/p/jevnql-0c3246ad", 200],
-  ["https://www.jevusecases.com/submit", 200],
-  ["https://www.jevusecases.com/privacy", 200],
-  ["https://www.jevusecases.com/p/does-not-exist", 404],
-  ["https://www.jevusecases.com/admin", 302],
-  ["https://jevusecases.com/privacy", 308],
-];
-if (target === "production") {
-  const failures: string[] = [];
-  for (const [url, expected] of pages) {
-    const { status } = await fetch(url, { redirect: "manual", headers: { "User-Agent": "jevusecases-deploy-check-bot" } });
-    console.log(`${status} ${url}`);
-    if (status !== expected) failures.push(`${url} answered ${status}, expected ${expected}`);
+/** What is wrong with the active version, or nothing when it is the uploaded one, built from this commit. */
+export function versionProblems(active: ActiveDeployment, uploaded: string, message: string | undefined, commit: string): string[] {
+  const problems: string[] = [];
+  const [version] = active.versions;
+  if (active.versions.length !== 1 || version.percentage !== 100) problems.push(`Traffic is split: ${JSON.stringify(active.versions)}`);
+  if (version?.version_id !== uploaded) problems.push(`Active version is ${version?.version_id}, but ${uploaded} was uploaded`);
+  if (message !== commit) problems.push(`Active version was deployed from "${message}", not ${commit}`);
+  return problems;
+}
+
+interface PageCheck {
+  url: string;
+  status: number;
+  /** Start of the expected Location header. Access adds a signed query string, so only the address is fixed. */
+  location?: string;
+  /** The page must contain this text. */
+  contains?: string;
+}
+
+export function productionChecks(buildId: string): PageCheck[] {
+  return [
+    { url: "https://www.jevusecases.com/", status: 200, contains: buildId },
+    { url: "https://www.jevusecases.com/p/jevnql-0c3246ad", status: 200, contains: buildId },
+    { url: "https://www.jevusecases.com/submit", status: 200, contains: buildId },
+    { url: "https://www.jevusecases.com/privacy", status: 200, contains: buildId },
+    { url: "https://www.jevusecases.com/p/does-not-exist", status: 404 },
+    {
+      url: "https://www.jevusecases.com/admin", status: 302,
+      location: "https://yellow-rain-d3b4.cloudflareaccess.com/cdn-cgi/access/login/www.jevusecases.com?",
+    },
+    { url: "https://jevusecases.com/privacy?ref=check", status: 308, location: "https://www.jevusecases.com/privacy?ref=check" },
+  ];
+}
+
+/** Requests each page and lists every answer that differs from what was expected. */
+export async function pageProblems(checks: PageCheck[], request: typeof fetch = fetch): Promise<string[]> {
+  const problems: string[] = [];
+  for (const { url, status, location, contains } of checks) {
+    // This user agent matches the Worker's crawler rule, which keeps these requests out of the visitor numbers.
+    const response = await request(url, { redirect: "manual", headers: { "User-Agent": "jevusecases-deploy-check-bot" } });
+    const target = response.headers.get("location") ?? "";
+    if (response.status !== status) problems.push(`${url} answered ${response.status}, expected ${status}`);
+    else if (location && !target.startsWith(location)) problems.push(`${url} redirects to ${target.split("?")[0]}, expected ${location}`);
+    else if (contains && !(await response.text()).includes(contains)) problems.push(`${url} does not come from build ${contains}`);
+  }
+  return problems;
+}
+
+async function main([target, commit, outputFile]: string[]) {
+  if (!["preview", "production"].includes(target) || !commit || !outputFile) {
+    throw new Error("Usage: node scripts/verify-deployment.ts <preview|production> <commit> <wrangler output file>");
+  }
+  const config = target === "production" ? "wrangler.production.jsonc" : "wrangler.jsonc";
+  const wrangler = (...args: string[]) =>
+    JSON.parse(execFileSync("npx", ["wrangler", ...args, "--config", config, "--json"], { encoding: "utf8" }));
+
+  const uploaded = uploadedVersion(readFileSync(outputFile, "utf8"));
+  const message = wrangler("versions", "view", uploaded).annotations?.["workers/message"];
+  const problems = versionProblems(wrangler("deployments", "status"), uploaded, message, commit);
+  if (problems.length) throw new Error(problems.join("\n"));
+  console.log(`Version ${uploaded} serves all ${target} traffic from ${commit}`);
+
+  // Preview sits behind Cloudflare Access, so only production answers an anonymous request.
+  if (target !== "production") return;
+  const checks = productionChecks(readFileSync(".cloudflare-build/.next/BUILD_ID", "utf8").trim());
+  let failures = await pageProblems(checks);
+  // A new version takes a moment to reach every Cloudflare location.
+  for (let attempt = 1; failures.length && attempt < 6; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    failures = await pageProblems(checks);
   }
   if (failures.length) throw new Error(failures.join("\n"));
+  console.log(`${checks.length} public pages answer as expected`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  await main(process.argv.slice(2));
 }

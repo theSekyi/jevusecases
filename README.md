@@ -49,7 +49,15 @@ npm run admin:d1 -- delete-visitor <IP> production
 
 An invitation also needs an explicit matching Access policy. Revocation takes effect at the next allowlist check and deletes legacy sessions.
 
-Every push to `main` runs the deployment workflow: tests, lint, type check, static build, D1 migrations, deploy. **A merge therefore changes production, and applies any new file in `migrations/` first.** The workflow stops before doing anything if the target environment has no `CLOUDFLARE_API_TOKEN`. Add a token scoped to this account's Workers scripts and D1, plus Workers routes on the `jevusecases.com` zone, to each GitHub environment. Each version records its commit, and the last step fails unless that version is serving all traffic and the public pages answer. To undo a release, run `npx wrangler rollback --config wrangler.production.jsonc`; migrations are not rolled back.
+Every push to `main` runs the deployment workflow: tests, lint, type check, static build, D1 migrations, deploy. **A merge therefore changes production, and applies any new file in `migrations/` first.** The workflow stops before doing anything if the target environment has no `CLOUDFLARE_API_TOKEN`. Its last step fails unless the version it uploaded is serving all traffic and the public pages come from that build.
+
+Before adding the production token:
+
+1. Restrict the GitHub `Production` environment to the `main` branch (Settings, Environments, Deployment branches). Without this, a workflow edited on another branch could read the token.
+2. Create a token limited to D1 and Workers scripts on this account and Workers routes on the `jevusecases.com` zone. Cloudflare cannot limit it to one Worker, so do not put the same kind of token in `Preview` unless that environment is restricted to `main` too.
+3. Run `npx wrangler d1 migrations list DB --remote --config wrangler.production.jsonc`. If it lists `0001_initial.sql`, the tables were created without a migration record: fix that first, because applying the file again fails.
+
+To undo a release, run `npx wrangler rollback --config wrangler.production.jsonc`. That does not touch the database, so a migration must stay compatible with the version before it. If data has to go back too, the workflow log holds a bookmark for `npx wrangler d1 time-travel restore DB --bookmark <id> --config wrangler.production.jsonc`; it also discards every visit and click recorded since.
 
 `scripts/migration-data.ts` snapshots Neon in a consistent transaction, converts timestamps to UTC epoch microseconds, and checks per-table record hashes after import. `scripts/restore-neon.ts` reconciles D1 updates and deletions in a PostgreSQL transaction and revokes old sessions. Run rollback only while both hosts have writes disabled.
 
