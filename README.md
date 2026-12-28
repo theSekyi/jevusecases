@@ -59,7 +59,7 @@ Before adding the production token:
 
 To undo a release:
 
-1. Find what is running: `npx wrangler deployments status --config wrangler.production.jsonc`. If the workflow failed before its deploy step, the previous version is still live and there is nothing to undo.
+1. Find what is running: `npx wrangler deployments status --config wrangler.production.jsonc`. If the workflow failed before its deploy step, the previous version is still live and needs no rollback. Check the "Apply migrations" step separately: it runs before the deploy, so the database may have changed.
 2. Take the earlier version ID from the workflow's "Record recovery points" step and run `npx wrangler rollback <version-id> --config wrangler.production.jsonc`. Always pass the ID: without one, Wrangler picks the deployment before the active one, which may not be the one you want.
 
 A rollback does not touch the database, so a migration must stay compatible with the version before it. If the data has to go back too, that step also logged a bookmark for `npx wrangler d1 time-travel restore DB --bookmark <id> --config wrangler.production.jsonc`. A restore replaces the whole database: visits and clicks since the bookmark are lost, and administrators revoked and visitor records deleted since then come back. Repeat those revocations and deletions before reopening admin access.
