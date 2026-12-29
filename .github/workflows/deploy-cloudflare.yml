@@ -43,6 +43,8 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run build
+      # CI runs beside this job, not before it, so the built site is checked here too.
+      - run: npm run check:routes
       # The recovery point comes first: if a migration has to be undone, restore the database to this bookmark.
       - name: Record recovery points and pending migrations
         env:

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy — jevusecases",
   description: "What jevusecases records about visitors, and what it does not.",
+  alternates: { canonical: "/privacy" },
 };
 
 const CONTACT_EMAIL = "privacy@jevusecases.com";
