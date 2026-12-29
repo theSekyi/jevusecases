@@ -137,7 +137,8 @@ export default function SubmitPage() {
             {...fieldProps("category", fieldErrors.category)}
             value={values.category}
             onChange={(e) => setField("category", e.target.value)}
-            className={inputClass}
+            // Safari ignores a menu's padding, so without a height it is too thin to tap.
+            className={`${inputClass} h-10`}
           >
             <option value="">Choose a category</option>
             {CATEGORIES.map((category) => (
