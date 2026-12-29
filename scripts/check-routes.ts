@@ -48,7 +48,9 @@ const CHECKS: RouteCheck[] = [
   { path: "/privacy/", status: 307, location: "/privacy" },
   { path: `/p/${project}.html`, status: 307, location: `/p/${project}` },
   { path: `/p/${project}/?ref=newsletter`, status: 307, location: `/p/${project}?ref=newsletter` },
+  { path: `/p/${project}?ref=newsletter`, status: 200, type: "text/html", contains: [`<link rel="canonical" href="https://www.jevusecases.com/p/${project}"/>`] },
   { path: "/projects/page/2/", status: 307, location: "/projects/page/2" },
+  { path: "/%E0%A4%A", status: 307, location: "/%25E0%25A4%25A" },
   { path: "/%25E0%25A4%25A", status: 404, type: "text/html", contains: [MISSING] },
   { path: "/p/does-not-exist", status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
   { path: "/p/does-not-exist/opengraph-image", status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
@@ -69,10 +71,14 @@ const state = mkdtempSync(join(tmpdir(), "jev-routes-"));
 const local = ["--local", "--persist-to", state];
 const wrangler = (...args: string[]) => execFileSync("npx", ["wrangler", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
-async function problemsWith(check: RouteCheck): Promise<string[]> {
+const PERSON = "Mozilla/5.0";
+/** Visits from a known crawler are never recorded, so checking pages as one can't disturb the visit counts. */
+const CRAWLER = "Googlebot/2.1";
+
+async function problemsWith(check: RouteCheck, userAgent: string): Promise<string[]> {
   const method = check.method ?? "GET";
   const response = await fetch(`http://localhost:${PORT}${check.path}`, {
-    method, redirect: "manual", headers: { "User-Agent": "Mozilla/5.0" },
+    method, redirect: "manual", headers: { "User-Agent": userAgent },
   });
   const body = await response.text();
   const problems: string[] = [];
@@ -115,19 +121,19 @@ server.stderr.on("data", (chunk) => { output += chunk; });
 try {
   await ready();
   const problems: string[] = [];
-  const run = async (checks: RouteCheck[]) => {
+  const run = async (checks: RouteCheck[], userAgent: string) => {
     for (const check of checks) {
-      problems.push(...(await problemsWith({ ...check, method: "HEAD" })), ...(await problemsWith(check)));
+      problems.push(...(await problemsWith({ ...check, method: "HEAD" }, userAgent)), ...(await problemsWith(check, userAgent)));
     }
   };
-  await run(CHECKS.filter((check) => check.status !== 200));
+  await run(CHECKS.filter((check) => check.status !== 200), PERSON);
   if (visitedPaths().length) problems.push(`addresses without a page were recorded as visits: ${visitedPaths().join(" ")}`);
-  await run(CHECKS.filter((check) => check.status === 200));
+  await run(CHECKS.filter((check) => check.status === 200), CRAWLER);
   problems.push(...(await crawlProblems(async (path) => {
-    const response = await fetch(`http://localhost:${PORT}${path}`, { redirect: "manual" });
+    const response = await fetch(`http://localhost:${PORT}${path}`, { redirect: "manual", headers: { "User-Agent": CRAWLER } });
     return { status: response.status, location: response.headers.get("location"), body: await response.text() };
   }, projects.map(({ id }) => id))));
-  // All of these come from one visitor within a few seconds, which counts as one visit, to the first page.
+  await fetch(`http://localhost:${PORT}/`, { headers: { "User-Agent": PERSON } });
   if (visitedPaths().join(" ") !== "/") problems.push(`recorded visits to "${visitedPaths().join(" ")}", expected "/"`);
   if (problems.length) throw new Error(problems.join("\n"));
   console.log(`${CHECKS.length} addresses answer as expected to GET and HEAD, missing pages record no visit, every project page works and is within two links of the homepage, and the sitemap agrees.`);
