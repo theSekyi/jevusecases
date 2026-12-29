@@ -27,6 +27,16 @@ export function repeatedTitles(out: string, ids: string[]): string[] {
   return [...pagesWith].filter(([, pages]) => pages.length > 1).map(([title, pages]) => `"${title}": ${pages.join(", ")}`);
 }
 
+/** Cloudflare's free plan takes 20,000 files, and paid plans 100,000. Raise this only once the account is on a paid plan. */
+const MAX_FILES = 20_000;
+
+/** Why the export is too big to deploy, or null. Each project adds about five files, so the limit is near 3,900 projects. */
+export function fileLimitProblem(out: string, limit = MAX_FILES): string | null {
+  const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).length;
+  if (files <= limit) return null;
+  return `The export holds ${files.toLocaleString("en-US")} files and Cloudflare takes ${limit.toLocaleString("en-US")}, so the deploy would fail`;
+}
+
 /** Everything wrong with an exported site, or nothing when it holds exactly the published projects. */
 export function exportProblems(out: string, ids: string[]): string[] {
   const problems: string[] = [];
@@ -52,5 +62,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (problems.length) throw new Error(`The export is incomplete:\n${problems.slice(0, 20).join("\n")}\n(${problems.length} in total)`);
   const repeated = repeatedTitles("out", projects.map((project) => project.id));
   if (repeated.length) throw new Error(`Project pages share a title:\n${repeated.join("\n")}`);
+  const tooMany = fileLimitProblem("out");
+  if (tooMany) throw new Error(tooMany);
   console.log(`Export holds all ${projects.length} projects with their share images.`);
 }

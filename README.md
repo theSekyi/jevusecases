@@ -36,11 +36,11 @@ GITHUB_TOKEN=$(gh auth token) node scripts/refresh-github-facts.ts --dry-run   #
 GITHUB_TOKEN=$(gh auth token) node scripts/refresh-github-facts.ts
 ```
 
-Review the diff and open a pull request. If GitHub gives no clear answer for a repository, its last facts stay, with their own date.
+Review the diff and open a pull request. If GitHub gives no clear answer for a repository, its last facts stay, with their own date, and the command says so and ends with an error. Run it again later.
 
 ## Hosting
 
-The site runs on Cloudflare at `www.jevusecases.com`; the bare domain redirects there. `next build` exports every public page as a static file. A small Worker (`src/worker.ts`) serves those files and handles admin identity, analytics and submissions. D1 stores analytics and the admin allowlist.
+The site runs on Cloudflare at `www.jevusecases.com`; the bare domain redirects there. `next build` exports every public page as a static file. The build stops at 20,000 files, the most Cloudflare's free plan takes, which is about 3,900 projects. A small Worker (`src/worker.ts`) serves those files and handles admin identity, analytics and submissions. D1 stores analytics and the admin allowlist.
 
 ```bash
 npm run cf:deploy:preview         # Deploy the built site to preview
