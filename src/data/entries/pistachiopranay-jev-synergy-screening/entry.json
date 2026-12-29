@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "source code, no licence file found",
-    "link": "https://github.com/pistachiopranay/jev-synergy-screening"
-  }
+  "recipe": null
 }
