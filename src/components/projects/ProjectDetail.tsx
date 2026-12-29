@@ -1,14 +1,10 @@
+import { longDate } from "@/lib/longDate";
 import { installCommand, projectFacts } from "@/lib/projectFacts";
 import { sourceLink } from "@/lib/projectLinks";
 import type { Project } from "@/lib/projects";
 import { projectUrl } from "@/lib/site";
 import { CopyButton } from "./CopyButton";
 import { FactList } from "./FactList";
-
-/** "17 September 2026". */
-function addedOn(date: string): string {
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
-}
 
 /** An X compose link with the project's page attached, so the post shows its preview card. */
 function postOnXHref(project: Project): string {
@@ -53,7 +49,7 @@ export function ProjectDetail({ project, titleId, ownPage = false }: { project: 
             {" · "}
           </>
         )}
-        added {addedOn(project.date_found)}
+        added {longDate(project.date_found)}
       </p>
     </div>
 

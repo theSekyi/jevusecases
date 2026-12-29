@@ -37,3 +37,18 @@ test("a list page names its place and links straight to projects", async () => {
   expect(screen.getByRole("link", { name: "Previous" })).toHaveAttribute("href", "/");
   expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/projects/page/3");
 });
+
+test("a project with a repository shows what GitHub said about it, and when", async () => {
+  await project("jevnql-0c3246ad");
+
+  const repository = screen.getByRole("region", { name: "The repository" });
+  expect(within(repository).getByText("Licence")).toBeInTheDocument();
+  expect(within(repository).getByText("MIT")).toBeInTheDocument();
+  expect(within(repository).getByText(/^Checked on GitHub on \d+ \w+ \d{4}\.$/)).toBeInTheDocument();
+});
+
+test("a project without a repository makes no claim about one", async () => {
+  await project("michaellee04-5k-requests");
+
+  expect(screen.queryByRole("region", { name: "The repository" })).not.toBeInTheDocument();
+});

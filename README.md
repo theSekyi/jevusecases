@@ -27,6 +27,17 @@ npm run lint        # lint
 npx tsc --noEmit    # typecheck
 ```
 
+### Repository facts
+
+Project pages show each repository's licence, language, last commit and stars, from the snapshot in `src/data/github-facts.json`. Nothing refreshes it automatically, and neither the site nor its build calls GitHub. To refresh it, about once a month:
+
+```bash
+GITHUB_TOKEN=$(gh auth token) node scripts/refresh-github-facts.ts --dry-run   # counts only
+GITHUB_TOKEN=$(gh auth token) node scripts/refresh-github-facts.ts
+```
+
+Review the diff and open a pull request. If GitHub gives no clear answer for a repository, its last facts stay, with their own date.
+
 ## Hosting
 
 The site runs on Cloudflare at `www.jevusecases.com`; the bare domain redirects there. `next build` exports every public page as a static file. A small Worker (`src/worker.ts`) serves those files and handles admin identity, analytics and submissions. D1 stores analytics and the admin allowlist.
