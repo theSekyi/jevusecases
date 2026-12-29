@@ -20,6 +20,7 @@ interface RouteCheck {
   location?: string;
 }
 
+const PORT = 8799;
 const MISSING = "This page doesn&#x27;t exist";
 /** The structured data that names the whole site. Only the homepage may carry it. */
 const SITE_IDENTITY = '"@type":"WebSite"';
@@ -48,13 +49,17 @@ const CHECKS: RouteCheck[] = [
   { path: "/p/does-not-exist/opengraph-image", status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
   { path: `/p/${project.toUpperCase()}`, status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
   { path: "/no-such-page", status: 404, type: "text/html", contains: ['href="/"'] },
+  { path: "/projects/page/1", status: 308, location: `http://localhost:${PORT}/` },
+  { path: "/projects/page/9999", status: 404, type: "text/html", contains: [MISSING] },
+  { path: "/projects/page/2", status: 200, type: "text/html", contains: ['<link rel="canonical" href="https://www.jevusecases.com/projects/page/2"/>'], lacks: SITE_IDENTITY },
+  { path: "/sitemap.xml", status: 200, type: "application/xml" },
+  { path: "/robots.txt", status: 200, type: "text/plain", contains: ["User-Agent: *\nAllow: /\n", "Sitemap: https://www.jevusecases.com/sitemap.xml"], lacks: "Disallow" },
   { path: "/api/no-such-route", status: 404, type: "application/json", contains: ['"not_found"'] },
   { path: "/admin", status: 401, type: "application/json", contains: ['"unauthorized"'] },
   { path: "/admin.html", status: 401, type: "application/json", contains: ['"unauthorized"'] },
   { path: "/admin/no-such-page", status: 401, type: "application/json", contains: ['"unauthorized"'] },
 ];
 
-const PORT = 8799;
 const state = mkdtempSync(join(tmpdir(), "jev-routes-"));
 const local = ["--local", "--persist-to", state];
 const wrangler = (...args: string[]) => execFileSync("npx", ["wrangler", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -83,8 +88,35 @@ function visitedPaths(): string[] {
   return (results as { path: string }[]).map((row) => row.path);
 }
 
+/** Follows ordinary links from the homepage, as a crawler without scripts would, for two steps. */
+async function unreachableProjects(): Promise<string[]> {
+  const problems: string[] = [];
+  const linksOn = async (path: string) => {
+    const response = await fetch(`http://localhost:${PORT}${path}`, { redirect: "manual" });
+    if (response.status !== 200) problems.push(`${path} is linked but answers ${response.status}`);
+    const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, "");
+    return [...html.matchAll(/<a\s[^>]*?href="(\/[^"#?]*)"/g)].map((match) => match[1]);
+  };
+  const reached = new Set(await linksOn("/"));
+  for (const path of [...reached].filter((path) => path.startsWith("/projects/page/"))) {
+    for (const link of await linksOn(path)) reached.add(link);
+  }
+  // The sitemap is compared with what links alone reach, so neither can hide a gap in the other.
+  const xml = await (await fetch(`http://localhost:${PORT}/sitemap.xml`)).text();
+  const listed = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  const linked = [...reached].filter((path) => path === "/" || path.startsWith("/p/") || path.startsWith("/projects/page/"));
+  const expected = new Set(linked.map((path) => `https://www.jevusecases.com${path}`));
+  if (new Set(listed).size !== listed.length) problems.push("the sitemap lists an address twice");
+  for (const url of listed) if (!expected.has(url)) problems.push(`the sitemap lists ${url}, which nothing links to`);
+  for (const url of expected) if (!listed.includes(url)) problems.push(`the sitemap leaves out ${url}`);
+  const missed = projects.filter(({ id }) => !reached.has(`/p/${id}`));
+  if (missed.length) problems.push(`${missed.length} projects are more than two links from the homepage: ${missed.slice(0, 5).map(({ id }) => id).join(", ")}`);
+  return problems;
+}
+
 async function ready(): Promise<void> {
   for (let attempt = 0; attempt < 120; attempt++) {
+    if (server.exitCode !== null) break;
     try {
       await fetch(`http://localhost:${PORT}/api/no-such-route`);
       return;
@@ -92,12 +124,15 @@ async function ready(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
-  throw new Error("The local Worker did not start");
+  throw new Error(`The local Worker did not start:\n${output.slice(-2000)}`);
 }
 
 wrangler("d1", "migrations", "apply", "DB", ...local);
 // As production, because only production records visits. The database is still the temporary local one.
-const server = spawn("npx", ["wrangler", "dev", "--port", String(PORT), ...local, "--var", "APP_ENV:production"], { detached: true, stdio: "ignore" });
+const server = spawn("npx", ["wrangler", "dev", "--port", String(PORT), ...local, "--var", "APP_ENV:production"], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+let output = "";
+server.stdout.on("data", (chunk) => { output += chunk; });
+server.stderr.on("data", (chunk) => { output += chunk; });
 try {
   await ready();
   const problems: string[] = [];
@@ -109,11 +144,12 @@ try {
   await run(CHECKS.filter((check) => check.status !== 200));
   if (visitedPaths().length) problems.push(`addresses without a page were recorded as visits: ${visitedPaths().join(" ")}`);
   await run(CHECKS.filter((check) => check.status === 200));
+  problems.push(...(await unreachableProjects()));
   // All of these come from one visitor within a few seconds, which counts as one visit, to the first page.
   if (visitedPaths().join(" ") !== "/") problems.push(`recorded visits to "${visitedPaths().join(" ")}", expected "/"`);
   if (problems.length) throw new Error(problems.join("\n"));
-  console.log(`${CHECKS.length} addresses answer as expected to GET and HEAD, and missing pages record no visit.`);
+  console.log(`${CHECKS.length} addresses answer as expected to GET and HEAD, missing pages record no visit, every project is within two links of the homepage, and the sitemap lists the same pages.`);
 } finally {
-  process.kill(-server.pid!);
+  if (server.exitCode === null) process.kill(-server.pid!);
   rmSync(state, { recursive: true, force: true, maxRetries: 5 });
 }

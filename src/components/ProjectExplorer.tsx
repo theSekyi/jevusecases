@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Hero } from "@/components/Hero";
 import { FeaturedProject } from "@/components/projects/FeaturedProject";
 import { FilterBar } from "@/components/projects/FilterBar";
+import { PageNav } from "@/components/projects/PageNav";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { ProjectPanel } from "@/components/projects/ProjectPanel";
 import { SearchBox } from "@/components/projects/SearchBox";
@@ -19,12 +20,13 @@ import {
   type SortKey,
 } from "@/lib/projectSearch";
 import type { Project } from "@/lib/projects";
+import { projectPages } from "@/lib/projectPages";
 import { usePages } from "@/lib/usePages";
-import { closeProject, useProjectHash } from "@/lib/useProjectHash";
+import { closeProject, openProjectOnClick, useOpenProjectId } from "@/lib/openProject";
 
 /** Moves focus to a project's card, once the next frame has drawn it. */
 function focusCard(id: string) {
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`a[href="#${id}"]`)?.focus());
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`a[data-track="project_open"][data-track-project="${CSS.escape(id)}"]`)?.focus());
 }
 
 /** Pressing "/" anywhere on the page jumps to search, unless you are already typing somewhere. */
@@ -46,12 +48,13 @@ export function ProjectExplorer({ projects, live }: { projects: Project[]; live?
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortKey>("evidence");
   const searchRef = useRef<HTMLInputElement>(null);
-  const openId = useProjectHash();
+  const openId = useOpenProjectId();
   useSearchShortcut(searchRef);
 
   const visible = useMemo(() => sortProjects(filterProjects(projects, filters), sort), [projects, filters, sort]);
   const counts = useMemo(() => lensCounts(projects, filters), [projects, filters]);
   const categories = useMemo(() => categoryOptions(projects), [projects]);
+  const pageCount = useMemo(() => projectPages(projects).pages.length, [projects]);
   const strongest = useMemo(() => featuredProject(projects), [projects]);
   const featured = isDefaultView(filters, sort) ? strongest : null;
   const rest = featured ? visible.filter((project) => project.id !== featured.id) : visible;
@@ -104,13 +107,13 @@ export function ProjectExplorer({ projects, live }: { projects: Project[]; live?
             {filtered ? `Showing ${visible.length} of ${projects.length} projects` : `${projects.length} projects`}
           </p>
 
-          {featured && <FeaturedProject project={featured} />}
+          {featured && <FeaturedProject project={featured} onOpen={openProjectOnClick} />}
 
           {visible.length > 0 ? (
             <>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
                 {page.map((project, index) => (
-                  <ProjectCard key={project.id} project={project} index={index} />
+                  <ProjectCard key={project.id} project={project} index={index} onOpen={openProjectOnClick} />
                 ))}
               </div>
               {more > 0 && (
@@ -126,6 +129,8 @@ export function ProjectExplorer({ projects, live }: { projects: Project[]; live?
                   Show {more} more
                 </button>
               )}
+              {/* These lists hold every project, so they would lead a filtered search to unrelated ones. */}
+              {!filtered && <PageNav current={1} count={pageCount} />}
             </>
           ) : (
             <div className="flex flex-col items-start gap-4 rounded-xl border border-dashed border-bp-muted p-8 sm:p-12">

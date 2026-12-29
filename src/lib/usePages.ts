@@ -1,7 +1,5 @@
 import { useState } from "react";
-
-/** Divides evenly into the grid's one, two and three columns, so every full page ends on a full row. */
-export const PAGE_SIZE = 48;
+import { PAGE_SIZE } from "@/lib/projectPages";
 
 /**
  * The first pages of `items`, one more per `showMore()`. A new `view` (another search, filter or sort) starts

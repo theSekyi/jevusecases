@@ -11,6 +11,7 @@ import { isLinkKind, takesProject } from "./lib/linkKinds";
 import { validateSubmission } from "./lib/submission";
 import { buildSubmissionEntry } from "./lib/submissionEntry";
 import { createSubmissionPr } from "./lib/github";
+import { PAGE_SIZE } from "./lib/projectPages";
 import projects from "./data/worker-projects.json";
 import { SESSION_COOKIE } from "./lib/authConstants";
 
@@ -27,6 +28,8 @@ interface Env {
 }
 interface Context { waitUntil(promise: Promise<unknown>): void }
 const byId = new Map(projects.map(project => [project.id, project]));
+/** The featured project sits above the first page, so it takes no place in the lists. A test holds this to the real pages. */
+const LAST_LIST_PAGE = Math.ceil((projects.length - 1) / PAGE_SIZE);
 const visitLimit = createRateLimiter(60, 60_000);
 const clickLimit = createRateLimiter(60, 60_000);
 const feedLimit = createRateLimiter(30, 60_000);
@@ -51,7 +54,9 @@ async function smallBody(request: Request, limit: number): Promise<string | null
 
 function publicPath(path: string): boolean {
   if (["/", "/privacy", "/submit"].includes(path)) return true;
-  return path.startsWith("/p/") && byId.has(path.slice(3));
+  if (path.startsWith("/p/")) return byId.has(path.slice(3));
+  const page = /^\/projects\/page\/([1-9]\d*)$/.exec(path);
+  return page !== null && Number(page[1]) >= 2 && Number(page[1]) <= LAST_LIST_PAGE;
 }
 /** The page of this site a click came from. Null when the browser sent none, or it names another site. */
 function clickedPage(request: Request): string | null {
@@ -69,6 +74,8 @@ return {
       url.hostname = "www.jevusecases.com";
       return Response.redirect(url.href, 308);
     }
+    // Page one of the lists is the homepage.
+    if (url.pathname === "/projects/page/1") return Response.redirect(new URL(`/${url.search}`, url).href, 308);
     const store = new D1Store(env.DB);
     try {
       if (/^\/(?:admin(?:[/.]|$)|api\/admin(?:[/.]|$))/.test(url.pathname)) {

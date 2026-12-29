@@ -59,8 +59,11 @@ export function filterProjects(projects: Project[], filters: Filters): Project[]
   );
 }
 
+/** Fixed to English, and settled by id, so the order is the same in every browser and on the build machine. */
+const collator = new Intl.Collator("en");
+
 export function sortProjects(projects: Project[], sort: SortKey): Project[] {
-  const byName = (a: Project, b: Project) => a.project.localeCompare(b.project);
+  const byName = (a: Project, b: Project) => collator.compare(a.project, b.project) || (a.id < b.id ? -1 : 1);
   return [...projects].sort((a, b) => {
     if (sort === "az") return byName(a, b);
     if (sort === "newest") return b.date_found.localeCompare(a.date_found) || byName(a, b);

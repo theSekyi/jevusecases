@@ -1,47 +1,72 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GeometricField } from "@/components/GeometricField";
-import { ProjectCatalogue } from "@/components/ProjectCatalogue";
-import { OpenProjectOnLoad } from "@/components/projects/OpenProjectOnLoad";
-import { VisitorFeed } from "@/components/VisitorFeed";
+import { ProjectCard } from "@/components/projects/ProjectCard";
+import { ProjectDetail } from "@/components/projects/ProjectDetail";
+import { VerdictBadge } from "@/components/projects/VerdictBadge";
+import { breadcrumbJsonLd, projectMetadata } from "@/lib/projectIdentity";
 import { getProjects } from "@/lib/projects";
-import { SITE_NAME, projectUrl } from "@/lib/site";
+import { relatedProjectFinder } from "@/lib/relatedProjects";
 
 export const dynamicParams = false;
 
-export function generateStaticParams() {
-  return getProjects().map((project) => ({ id: project.id }));
-}
+const projects = new Map(getProjects().map((project) => [project.id, project]));
+const findRelated = relatedProjectFinder(getProjects());
 
-function findProject(id: string) {
-  return getProjects().find((project) => project.id === id);
+export function generateStaticParams() {
+  return [...projects.keys()].map((id) => ({ id }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/p/[id]">): Promise<Metadata> {
-  const project = findProject((await params).id);
-  if (!project) return {};
-  const title = project.author ? `${project.project} by ${project.author}` : project.project;
-  return {
-    title: `${title} · ${SITE_NAME}`,
-    description: project.description,
-    alternates: { canonical: projectUrl(project.id) },
-    openGraph: { siteName: SITE_NAME, type: "website", title, description: project.description, url: projectUrl(project.id) },
-    twitter: { card: "summary_large_image", title, description: project.description },
-  };
+  const project = projects.get((await params).id);
+  return project ? projectMetadata(project) : {};
 }
 
-/**
- * The same gallery as the homepage, opened on one project. The page exists so a shared link has its own
- * preview card; once it loads, the panel takes over exactly as if the project had been clicked.
- */
+/** One project's own page. It carries that project and its related ones only, never the whole catalogue. */
 export default async function ProjectPage({ params }: PageProps<"/p/[id]">) {
-  const project = findProject((await params).id);
+  const project = projects.get((await params).id);
   if (!project) notFound();
+  const related = findRelated(project);
+  const verdict = project.replaces?.verdict;
+
   return (
     <main className="flex flex-1 flex-col">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd(project) }} />
       <GeometricField />
-      <ProjectCatalogue live={<VisitorFeed />} />
-      <OpenProjectOnLoad id={project.id} />
+      <div className="px-6 py-8 sm:py-12">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6">
+          <nav aria-label="Breadcrumb">
+            <ol className="flex flex-wrap items-center gap-2 text-sm text-bp-secondary">
+              <li>
+                {/* Not prefetched: the homepage brings the whole catalogue with it. */}
+                <Link href="/" prefetch={false} className="font-semibold text-bp-accent underline underline-offset-4">All projects</Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="min-w-0 [overflow-wrap:anywhere]">{project.project}</li>
+            </ol>
+          </nav>
+
+          <article aria-labelledby="project-title" className="flex max-w-3xl flex-col gap-8 rounded-2xl border border-bp-hairline bg-bp-surface p-6 sm:p-10">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-bp-mono text-xs text-bp-secondary">{project.category}</span>
+              {verdict && <VerdictBadge verdict={verdict} />}
+            </div>
+            <ProjectDetail project={project} titleId="project-title" ownPage />
+          </article>
+
+          {related.length > 0 && (
+            <section aria-labelledby="related-heading" className="flex flex-col gap-4 pt-6">
+              <h2 id="related-heading" className="text-xl font-semibold tracking-tight">Related projects</h2>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
+                {related.map((entry, index) => (
+                  <ProjectCard key={entry.id} project={entry} index={index} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </main>
   );
 }

@@ -11,6 +11,23 @@ function isPng(file: string): boolean {
   return existsSync(file) && readFileSync(file).subarray(0, 8).toString("hex") === PNG_SIGNATURE;
 }
 
+/**
+ * Titles used by different projects. Search results show the title, so two alike can't be told apart. Two entries
+ * for one repository are the same project entered twice, which a person has to settle, so they don't count here.
+ */
+export function repeatedTitles(out: string, projects: { id: string; github: string | null }[]): string[] {
+  const pagesWith = new Map<string, string[]>();
+  const repositories = new Map<string, Set<string>>();
+  for (const { id, github } of projects) {
+    const file = join(out, "p", `${id}.html`);
+    const title = existsSync(file) ? (/<title>(.*?)<\/title>/.exec(readFileSync(file, "utf8"))?.[1] ?? "") : id;
+    const key = title.normalize("NFKC").toLowerCase();
+    pagesWith.set(key, [...(pagesWith.get(key) ?? []), id]);
+    repositories.set(key, (repositories.get(key) ?? new Set()).add(github?.toLowerCase() ?? id));
+  }
+  return [...pagesWith].filter(([title]) => repositories.get(title)!.size > 1).map(([title, pages]) => `"${title}": ${pages.join(", ")}`);
+}
+
 /** Everything wrong with an exported site, or nothing when it holds exactly the published projects. */
 export function exportProblems(out: string, ids: string[]): string[] {
   const problems: string[] = [];
@@ -31,8 +48,10 @@ export function exportProblems(out: string, ids: string[]): string[] {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const projects = JSON.parse(readFileSync("src/data/worker-projects.json", "utf8")) as { id: string }[];
+  const projects = JSON.parse(readFileSync("src/data/worker-projects.json", "utf8")) as { id: string; github: string | null }[];
   const problems = exportProblems("out", projects.map((project) => project.id));
   if (problems.length) throw new Error(`The export is incomplete:\n${problems.slice(0, 20).join("\n")}\n(${problems.length} in total)`);
+  const repeated = repeatedTitles("out", projects);
+  if (repeated.length) throw new Error(`Project pages share a title:\n${repeated.join("\n")}`);
   console.log(`Export holds all ${projects.length} projects with their share images.`);
 }

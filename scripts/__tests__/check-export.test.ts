@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { exportProblems } from "../check-export";
+import { exportProblems, repeatedTitles } from "../check-export";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000", "hex");
 let out: string;
@@ -51,4 +51,24 @@ test("a share image left over from a removed project is named", () => {
 test("an empty catalogue never passes", () => {
   rmSync(join(out, "p"), { recursive: true });
   expect(exportProblems(out, [])).toEqual(["The catalogue is empty"]);
+});
+
+test("two project pages with one title are named, whatever the letter case", () => {
+  write("p/alpha.html", "<title>Tool by @ann</title>");
+  write("p/beta.html", "<title>tool by @ann</title>");
+  write("p/gamma.html", "<title>Tool by @cat</title>");
+  expect(repeatedTitles(out, [
+    { id: "alpha", github: "https://github.com/ann/tool" },
+    { id: "beta", github: "https://github.com/ann/other" },
+    { id: "gamma", github: null },
+  ])).toEqual(['"tool by @ann": alpha, beta']);
+});
+
+test("two entries for one repository may share a title", () => {
+  write("p/alpha.html", "<title>Tool by ann</title>");
+  write("p/beta.html", "<title>Tool by ann</title>");
+  expect(repeatedTitles(out, [
+    { id: "alpha", github: "https://github.com/ann/tool" },
+    { id: "beta", github: "https://github.com/Ann/Tool" },
+  ])).toEqual([]);
 });

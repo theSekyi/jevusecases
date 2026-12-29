@@ -1,20 +1,21 @@
 import { projectFacts } from "@/lib/projectFacts";
-import { openProjectOnClick } from "@/lib/useProjectHash";
+import { projectPath } from "@/lib/site";
 import type { Project } from "@/lib/projects";
 import { FactList } from "./FactList";
+import type { OpenProject } from "./ProjectCard";
 import { VerdictBadge } from "./VerdictBadge";
 
-export function FeaturedProject({ project }: { project: Project }) {
+export function FeaturedProject({ project, onOpen }: { project: Project; onOpen?: OpenProject }) {
   const facts = projectFacts(project).slice(0, 3);
   const verdict = project.replaces?.verdict;
 
   return (
     <a
-      href={`#${project.id}`}
+      href={projectPath(project.id)}
       data-track="project_open"
       data-track-project={project.id}
-      onClick={(event) => openProjectOnClick(event, project.id)}
-      aria-haspopup="dialog"
+      onClick={onOpen && ((event) => onOpen(event, project.id))}
+      aria-haspopup={onOpen && "dialog"}
       className="group grid min-w-0 animate-[bp-card-in_500ms_var(--ease-out-expo)_backwards] gap-8 rounded-2xl border border-bp-muted bg-bp-surface p-6 transition-colors duration-200 hover:border-bp-accent sm:p-8 lg:grid-cols-[1.15fr_1fr] lg:gap-12"
     >
       <div className="flex flex-col gap-5">

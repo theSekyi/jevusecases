@@ -7,10 +7,12 @@ export function Hero({ search, live }: { search: ReactNode; live?: ReactNode }) 
       <div className="relative mx-auto grid max-w-6xl gap-12 px-6 pb-14 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-16 lg:pb-20 lg:pt-24">
         <div className="flex flex-col gap-7">
           <h1 className="max-w-3xl text-balance text-[clamp(2rem,4.6vw+0.5rem,3.75rem)] font-semibold leading-[1.04] tracking-[-0.03em]">
-            What people replaced with Jev, and everything they&apos;re shipping with it.
+            What can you build with Jev?
           </h1>
           <p className="max-w-[52ch] text-base leading-relaxed text-bp-secondary sm:text-lg">
-            Real projects, with the numbers to prove it. Open one to see how it was built.
+            Jev is TypeSafe AI&apos;s model for structured decisions: it picks an option, gives a score or answers yes or no.
+            This independent directory shows how people use it, with the source code where it is public. A few projects
+            publish measurements, and those say how they were made.
           </p>
           {search}
           <p className="text-sm text-bp-secondary">
