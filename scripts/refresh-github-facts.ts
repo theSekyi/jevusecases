@@ -79,6 +79,45 @@ export async function lookUp(keys: string[], token: string, request: typeof fetc
   });
 }
 
+export interface Refresh {
+  facts: Record<string, GithubFacts>;
+  counts: { found: number; moved: number; missing: number; unclear: number };
+}
+
+/**
+ * Asks about every repository, a batch at a time. A batch without a clear answer keeps its last facts and the rest
+ * carry on. Facts about repositories no longer in the catalogue are dropped.
+ */
+export async function refreshFacts(
+  keys: string[],
+  previous: Record<string, GithubFacts>,
+  today: string,
+  ask: (batch: string[]) => Promise<Lookup[]>,
+): Promise<Refresh> {
+  const facts: Refresh["facts"] = {};
+  const counts = { found: 0, moved: 0, missing: 0, unclear: 0 };
+  for (let start = 0; start < keys.length; start += BATCH) {
+    const batch = keys.slice(start, start + BATCH);
+    const answers = await ask(batch);
+    batch.forEach((key, index) => {
+      const answer = answers[index];
+      const isPublic = answer?.visibility === "PUBLIC";
+      counts[isPublic ? "found" : answer === undefined ? "unclear" : "missing"] += 1;
+      if (isPublic && `https://github.com/${answer.nameWithOwner.toLowerCase()}` !== key) counts.moved += 1;
+      const next = nextFacts(previous[key], answer, today);
+      if (next) facts[key] = next;
+    });
+  }
+  return { facts, counts };
+}
+
+/** Repositories last checked before `since`, oldest first. A refresh leaves some behind when GitHub gives no clear answer. */
+export function staleFacts(facts: Record<string, GithubFacts>, since: string): string[] {
+  return Object.keys(facts)
+    .filter((key) => facts[key].checked < since)
+    .sort((a, b) => (facts[a].checked < facts[b].checked ? -1 : 1));
+}
+
 async function main(dryRun: boolean) {
   const token = process.env.GITHUB_TOKEN;
   if (!token) throw new Error("Set GITHUB_TOKEN, for example: GITHUB_TOKEN=$(gh auth token)");
@@ -87,20 +126,13 @@ async function main(dryRun: boolean) {
   const previous: Record<string, GithubFacts> = existsSync(FACTS_PATH) ? JSON.parse(readFileSync(FACTS_PATH, "utf8")) : {};
   const today = new Date().toISOString().slice(0, 10);
 
-  const facts: Record<string, GithubFacts> = {};
-  const counts = { found: 0, missing: 0, unclear: 0, moved: 0 };
-  for (let start = 0; start < keys.length; start += BATCH) {
-    const batch = keys.slice(start, start + BATCH);
-    const answers = await lookUp(batch, token);
-    batch.forEach((key, index) => {
-      const answer = answers[index];
-      counts[answer?.visibility === "PUBLIC" ? "found" : answer === undefined ? "unclear" : "missing"] += 1;
-      if (answer && `https://github.com/${answer.nameWithOwner.toLowerCase()}` !== key) counts.moved += 1;
-      const next = nextFacts(previous[key], answer, today);
-      if (next) facts[key] = next;
-    });
-  }
+  const { facts, counts } = await refreshFacts(keys, previous, today, (batch) => lookUp(batch, token));
   console.log(`${keys.length} repositories: ${counts.found} found (${counts.moved} under a new name), ${counts.missing} gone or not public, ${counts.unclear} without a clear answer.`);
+  if (counts.unclear) {
+    const stale = staleFacts(facts, today);
+    console.error(`GitHub gave no clear answer for ${counts.unclear}, perhaps a rate limit. ${stale.length} keep older facts${stale.length ? `, the oldest from ${facts[stale[0]].checked}` : ""}. Run this again later.`);
+    process.exitCode = 1;
+  }
   if (dryRun) return console.log("Dry run: nothing written.");
   // One repository to a line, so a refresh shows up as a readable diff.
   const lines = Object.entries(facts).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
