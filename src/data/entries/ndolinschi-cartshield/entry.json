@@ -2,7 +2,7 @@
   "id": "ndolinschi-cartshield",
   "project": "CartShield",
   "description": "Checkout fraud disposition for small and medium businesses.",
-  "github": "https://github.com/ndolinschi/cartshield",
+  "github": null,
   "website": "https://cartshield.vercel.app",
   "how_used_jev": "Jev gives the fraud disposition for a checkout.",
   "source_tweet": null,
@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "open-source implementation",
-    "link": "https://github.com/ndolinschi/cartshield"
-  }
+  "recipe": null
 }

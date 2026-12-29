@@ -16,7 +16,7 @@
   "jaggedness_reports": [],
   "security_status": null,
   "recipe": {
-    "type": "open-source implementation",
+    "type": "source code, no licence file found",
     "link": "https://github.com/EmilLindfors/jev-horingssvar-eval"
   }
 }

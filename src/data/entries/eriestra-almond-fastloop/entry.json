@@ -2,7 +2,7 @@
   "id": "eriestra-almond-fastloop",
   "project": "Almond-fastloop",
   "description": "Browser computer-use loop from Almond, plus the Browser Use Olympics benchmark it is measured on.",
-  "github": "https://github.com/eriestra/almond-fastloop",
+  "github": "https://github.com/eriestra/browser-use-olympics",
   "website": null,
   "how_used_jev": "The loop reads Chrome DevTools state, and Jev picks from a bounded choice for an executor.",
   "source_tweet": null,
@@ -17,6 +17,6 @@
   "security_status": null,
   "recipe": {
     "type": "open-source implementation",
-    "link": "https://github.com/eriestra/almond-fastloop"
+    "link": "https://github.com/eriestra/browser-use-olympics"
   }
 }

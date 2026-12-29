@@ -2,7 +2,7 @@
   "id": "ndolinschi-mcpmatch",
   "project": "McpMatch",
   "description": "Matches a user goal to the best MCP server or capability in a catalog.",
-  "github": "https://github.com/ndolinschi/mcpmatch",
+  "github": null,
   "website": "https://mcpmatch.vercel.app",
   "how_used_jev": "Jev picks the match from the catalog, in two stages when the catalog is large.",
   "source_tweet": null,
@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "open-source implementation",
-    "link": "https://github.com/ndolinschi/mcpmatch"
-  }
+  "recipe": null
 }

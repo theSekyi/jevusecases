@@ -2,7 +2,7 @@
   "id": "ndolinschi-hiresignal",
   "project": "HireSignal",
   "description": "First-pass resume screening for fit and interview decisions.",
-  "github": "https://github.com/ndolinschi/hiresignal",
+  "github": null,
   "website": "https://hiresignal-opal.vercel.app",
   "how_used_jev": "Jev scores each resume in a first pass for fit and interview.",
   "source_tweet": null,
@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "open-source implementation",
-    "link": "https://github.com/ndolinschi/hiresignal"
-  }
+  "recipe": null
 }
