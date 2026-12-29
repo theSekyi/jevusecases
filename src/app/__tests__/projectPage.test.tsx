@@ -52,3 +52,9 @@ test("a project without a repository makes no claim about one", async () => {
 
   expect(screen.queryByRole("region", { name: "The repository" })).not.toBeInTheDocument();
 });
+
+test("a project's own text doesn't contradict the licence GitHub reports", async () => {
+  await project("jevnql-0c3246ad");
+
+  expect(screen.queryByText(/no licen[sc]e/i)).not.toBeInTheDocument();
+});

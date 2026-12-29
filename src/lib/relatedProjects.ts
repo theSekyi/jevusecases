@@ -1,4 +1,4 @@
-import { repositoryKey } from "@/lib/duplicateProjects";
+import { sourceKey } from "@/lib/duplicateProjects";
 import type { Project } from "@/lib/projects";
 
 const MAX_RELATED = 6;
@@ -44,9 +44,9 @@ export function relatedProjectFinder(projects: Project[]): (project: Project) =>
       .map((match) => ({ ...match, score: match.weight * (match.sameCategory ? 1.5 : 1) }))
       .sort((a, b) => b.score - a.score || (a.project.id < b.project.id ? -1 : 1));
     const related: Project[] = [];
-    const repositories = new Set([repositoryKey(project.github)]);
+    const repositories = new Set([sourceKey(project.github)]);
     for (const { project: candidate } of ranked) {
-      const key = repositoryKey(candidate.github);
+      const key = sourceKey(candidate.github);
       if (key && repositories.has(key)) continue;
       repositories.add(key);
       related.push(candidate);

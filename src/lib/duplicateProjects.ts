@@ -13,7 +13,16 @@ export function mainEntry(id: string): string {
   return DUPLICATE_OF[id] ?? id;
 }
 
-/** One spelling for a repository's address, so two entries for it can be compared. */
+/** One spelling for a repository's address: owner and name, whatever the letter case or what follows them. */
 export function repositoryKey(github: string | null): string | null {
-  return github?.toLowerCase().replace(/(\.git)?\/*$/, "") ?? null;
+  if (!github) return null;
+  const [owner, name] = new URL(github).pathname.toLowerCase().split("/").filter(Boolean);
+  return `https://github.com/${owner}/${name.replace(/\.git$/, "")}`;
+}
+
+/** What two entries for one project have in common: the repository, and the folder when the link names one. */
+export function sourceKey(github: string | null): string | null {
+  if (!github) return null;
+  const folder = new URL(github).pathname.toLowerCase().split("/").filter(Boolean).slice(2).join("/");
+  return folder ? `${repositoryKey(github)}/${folder}` : repositoryKey(github);
 }

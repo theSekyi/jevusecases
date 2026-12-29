@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { lookUp, nextFacts, type Repository } from "../refresh-github-facts";
 
 const tool: Repository = {
-  nameWithOwner: "Ann/Tool", isArchived: false, isEmpty: false, stargazerCount: 12,
+  nameWithOwner: "Ann/Tool", visibility: "PUBLIC", isArchived: false, isEmpty: false, stargazerCount: 12,
   licenseInfo: { spdxId: "MIT", name: "MIT License" }, primaryLanguage: { name: "Rust" },
   defaultBranchRef: { target: { committedDate: "2026-09-20T09:02:53Z" } },
 };
@@ -43,4 +43,23 @@ test("one answer tells found, gone and unclear repositories apart", async () => 
 test("a rate limit makes every answer unclear, so nothing is marked missing", async () => {
   const limited = (async () => new Response("slow down", { status: 403 })) as unknown as typeof fetch;
   expect(await lookUp(["https://github.com/ann/tool"], "token", limited)).toEqual([undefined]);
+});
+
+test("a repository only the token's owner can open is treated as gone, and nothing about it is kept", () => {
+  expect(nextFacts(known, { ...tool, visibility: "PRIVATE" }, "2026-12-28")).toEqual({ checked: "2026-12-28", missing: true });
+  expect(nextFacts(known, { ...tool, visibility: "INTERNAL" }, "2026-12-28")).toEqual({ checked: "2026-12-28", missing: true });
+});
+
+test("an error in one field makes the whole repository unclear", async () => {
+  const partial = (async () => Response.json({
+    data: { r0: { ...tool, licenseInfo: null } }, errors: [{ type: "INTERNAL", path: ["r0", "licenseInfo"] }],
+  })) as unknown as typeof fetch;
+  expect(await lookUp(["https://github.com/ann/tool"], "token", partial)).toEqual([undefined]);
+});
+
+test("a lost connection or a broken answer makes that batch unclear instead of stopping the refresh", async () => {
+  const offline = (async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch;
+  const garbled = (async () => new Response("<html>")) as unknown as typeof fetch;
+  expect(await lookUp(["https://github.com/ann/tool"], "token", offline)).toEqual([undefined]);
+  expect(await lookUp(["https://github.com/ann/tool"], "token", garbled)).toEqual([undefined]);
 });
