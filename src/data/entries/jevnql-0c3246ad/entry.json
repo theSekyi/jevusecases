@@ -24,7 +24,7 @@
   "jaggedness_reports": [],
   "security_status": null,
   "recipe": {
-    "type": "source code (no license file yet)",
+    "type": "open-source implementation",
     "link": "https://github.com/Adityakhalkar/JevNQL",
     "install": "cargo install --git https://github.com/Adityakhalkar/JevNQL jevnql-cli"
   }

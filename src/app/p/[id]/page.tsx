@@ -4,7 +4,11 @@ import { notFound } from "next/navigation";
 import { GeometricField } from "@/components/GeometricField";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { ProjectDetail } from "@/components/projects/ProjectDetail";
+import { RepositoryFacts } from "@/components/projects/RepositoryFacts";
 import { VerdictBadge } from "@/components/projects/VerdictBadge";
+import githubFacts from "@/data/github-facts.json";
+import { repositoryKey } from "@/lib/duplicateProjects";
+import type { GithubFacts } from "@/lib/githubFacts";
 import { breadcrumbJsonLd, projectMetadata } from "@/lib/projectIdentity";
 import { getProjects } from "@/lib/projects";
 import { relatedProjectFinder } from "@/lib/relatedProjects";
@@ -12,6 +16,7 @@ import { relatedProjectFinder } from "@/lib/relatedProjects";
 export const dynamicParams = false;
 
 const projects = new Map(getProjects().map((project) => [project.id, project]));
+const factsByRepository = githubFacts as Record<string, GithubFacts | undefined>;
 const findRelated = relatedProjectFinder(getProjects());
 
 export function generateStaticParams() {
@@ -28,6 +33,7 @@ export default async function ProjectPage({ params }: PageProps<"/p/[id]">) {
   const project = projects.get((await params).id);
   if (!project) notFound();
   const related = findRelated(project);
+  const facts = factsByRepository[repositoryKey(project.github) ?? ""];
   const verdict = project.replaces?.verdict;
 
   return (
@@ -53,6 +59,7 @@ export default async function ProjectPage({ params }: PageProps<"/p/[id]">) {
               {verdict && <VerdictBadge verdict={verdict} />}
             </div>
             <ProjectDetail project={project} titleId="project-title" ownPage />
+            {facts && <RepositoryFacts facts={facts} />}
           </article>
 
           {related.length > 0 && (
