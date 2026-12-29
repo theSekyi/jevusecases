@@ -1,7 +1,7 @@
 {
   "id": "sora-33-jev-mail-sorter",
   "project": "jev-mail-sorter",
-  "description": "Sorts incoming Gmail into categories and adds Gmail labels. It is a self-hosted web app that runs in Docker.",
+  "description": "Describes a self-hosted Gmail sorter that applies labels or sends uncertain messages to review. The repository documents the workflow.",
   "github": "https://github.com/sora-33/jev-mail-sorter",
   "website": null,
   "how_used_jev": "The app sends each mail's sender, subject, body start, and the active categories to Jev. It labels mails at confidence 0.80 or higher and queues the rest for review.",
@@ -16,7 +16,7 @@
   "jaggedness_reports": [],
   "security_status": null,
   "recipe": {
-    "type": "open-source implementation",
+    "type": "Workflow documentation",
     "link": "https://github.com/sora-33/jev-mail-sorter"
   }
 }

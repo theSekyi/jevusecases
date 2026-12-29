@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { exampleIds } from "@/lib/exampleIds";
+import { projectPath } from "@/lib/site";
 import { projectTitle } from "@/lib/projectIdentity";
 import type { Project } from "@/lib/projects";
 import { ProjectDetail } from "./ProjectDetail";
@@ -56,6 +58,13 @@ export function ProjectPanel({ project, onClose }: { project: Project; onClose: 
         </div>
 
         <ProjectDetail project={project} titleId="panel-title" />
+        {exampleIds.some((id) => id === project.id) && (
+          <a href={projectPath(project.id) + "#worked-example"} target="_blank" rel="noopener noreferrer"
+            data-track="project_open" data-track-project={project.id}
+            className="text-sm font-semibold text-bp-accent underline underline-offset-4">
+            Read the worked example (new tab)
+          </a>
+        )}
       </div>
     </dialog>
   );

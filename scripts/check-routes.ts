@@ -32,6 +32,7 @@ const CHECKS: RouteCheck[] = [
   {
     path: "/", status: 200, type: "text/html",
     contains: [
+      'href="/guides/jev-model-routing"',
       `<title>Jev Use Cases and Examples | ${projects.length.toLocaleString("en-US")} Projects</title>`,
       '<link rel="canonical" href="https://www.jevusecases.com"/>',
       '<meta property="og:url" content="https://www.jevusecases.com"/>',
@@ -59,7 +60,12 @@ const CHECKS: RouteCheck[] = [
   { path: "/projects/page/1", status: 308, location: `http://localhost:${PORT}/` },
   { path: "/projects/page/9999", status: 404, type: "text/html", contains: [MISSING] },
   { path: "/projects/page/2", status: 200, type: "text/html", contains: ['<link rel="canonical" href="https://www.jevusecases.com/projects/page/2"/>'], lacks: SITE_IDENTITY },
-  { path: "/sitemap.xml", status: 200, type: "application/xml" },
+  { path: "/guides/jev-model-routing", status: 200, type: "text/html", contains: ['<link rel="canonical" href="https://www.jevusecases.com/guides/jev-model-routing"/>', "Which requests earned a switch?"], lacks: SITE_IDENTITY },
+  { path: "/guides/jev-model-routing/", status: 307, location: "/guides/jev-model-routing" },
+  { path: "/guides/unknown", status: 404, type: "text/html", contains: [MISSING] },
+  { path: "/guides/routing-decisions.json", status: 200, type: "application/json", contains: ["low-confidence-no-downgrade"] },
+  { path: "/guides/jev-model-routing/opengraph-image", status: 200, type: "image/png" },
+  { path: "/sitemap.xml", status: 200, type: "application/xml", contains: ["<loc>https://www.jevusecases.com/guides/jev-model-routing</loc>"] },
   { path: "/robots.txt", status: 200, type: "text/plain", contains: ["User-Agent: *\nAllow: /\n", "Sitemap: https://www.jevusecases.com/sitemap.xml"], lacks: "Disallow" },
   { path: "/api/no-such-route", status: 404, type: "application/json", contains: ['"not_found"'] },
   { path: "/admin", status: 401, type: "application/json", contains: ['"unauthorized"'] },
