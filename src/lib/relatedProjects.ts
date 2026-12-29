@@ -1,3 +1,4 @@
+import { repositoryKey } from "@/lib/duplicateProjects";
 import type { Project } from "@/lib/projects";
 
 const MAX_RELATED = 6;
@@ -12,14 +13,10 @@ function terms(project: Project): Set<string> {
   return new Set(`${project.project} ${project.description} ${project.how_used_jev ?? ""}`.toLowerCase().match(/[a-z][a-z0-9]{3,}/g));
 }
 
-function repository(project: Project): string | null {
-  return project.github?.toLowerCase().replace(/(\.git)?\/*$/, "") ?? null;
-}
-
 /**
  * Finds, for any project, up to six others about the same thing: they share unusual words, and the same category
- * counts in their favour. A project with few real matches gets few links. Another entry for the same repository is
- * the same project, so it is never offered as a related one.
+ * counts in their favour. A project with few real matches gets few links. Two entries for one repository are
+ * the same project, so only the better match is offered, and never a second entry for the project itself.
  */
 export function relatedProjectFinder(projects: Project[]): (project: Project) => Project[] {
   const termsOf = new Map(projects.map((project) => [project.id, terms(project)]));
@@ -42,11 +39,19 @@ export function relatedProjectFinder(projects: Project[]): (project: Project) =>
     }
     const ranked = [...matches.values()]
       .filter((match) => match.project.id !== project.id)
-      .filter((match) => !repository(project) || repository(match.project) !== repository(project))
       .map((match) => ({ ...match, sameCategory: match.project.category === project.category }))
       .filter((match) => match.shared + (match.sameCategory ? 1 : 0) >= MIN_SHARED)
       .map((match) => ({ ...match, score: match.weight * (match.sameCategory ? 1.5 : 1) }))
       .sort((a, b) => b.score - a.score || (a.project.id < b.project.id ? -1 : 1));
-    return ranked.slice(0, MAX_RELATED).map((match) => match.project);
+    const related: Project[] = [];
+    const repositories = new Set([repositoryKey(project.github)]);
+    for (const { project: candidate } of ranked) {
+      const key = repositoryKey(candidate.github);
+      if (key && repositories.has(key)) continue;
+      repositories.add(key);
+      related.push(candidate);
+      if (related.length === MAX_RELATED) break;
+    }
+    return related;
   };
 }

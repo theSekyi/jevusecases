@@ -17,7 +17,7 @@ function postOnXHref(project: Project): string {
   return `https://x.com/intent/post?${params}`;
 }
 
-const linkClass = "text-bp-ink underline decoration-bp-muted underline-offset-4 transition-colors hover:text-bp-accent";
+const linkClass = "[overflow-wrap:anywhere] text-bp-ink underline decoration-bp-muted underline-offset-4 transition-colors hover:text-bp-accent";
 
 /**
  * Everything the site knows about one project. The panel over the gallery and the project's own page both show it,

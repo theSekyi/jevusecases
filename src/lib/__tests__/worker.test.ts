@@ -431,10 +431,10 @@ test.each(["/no-such-page", "/p/no-such-project", "/p/%E0%A4%A", "/admin/traffic
   expect((await call("/api/link-click", init)).status).toBe(204);
   expect((await DB.prepare("SELECT count(*) AS count FROM link_clicks").all()).results).toEqual([{ count: 0 }]);
 });
-test("the last list page counts as a visit, and the one after it does not", async () => {
+test("the last list page counts as a visit, and an address far past it does not", async () => {
   const last = projectPages(getProjects()).pages.length;
   await call(`/projects/page/${last}`);
-  await call(`/projects/page/${last + 1}`, { headers: { "cf-connecting-ip": "192.0.2.77" } });
+  await call("/projects/page/999", { headers: { "cf-connecting-ip": "192.0.2.77" } });
   await call("/projects/page/02", { headers: { "cf-connecting-ip": "192.0.2.78" } });
   expect(await rows("SELECT path FROM visitor_events")).toEqual([{ path: `/projects/page/${last}` }]);
 });

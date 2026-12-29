@@ -28,8 +28,8 @@ interface Env {
 }
 interface Context { waitUntil(promise: Promise<unknown>): void }
 const byId = new Map(projects.map(project => [project.id, project]));
-/** The featured project sits above the first page, so it takes no place in the lists. A test holds this to the real pages. */
-const LAST_LIST_PAGE = Math.ceil((projects.length - 1) / PAGE_SIZE);
+/** The most list pages there can be. A featured project takes no place in them, so there can be one fewer, which then answers 404. */
+const LAST_LIST_PAGE = Math.ceil(projects.length / PAGE_SIZE);
 const visitLimit = createRateLimiter(60, 60_000);
 const clickLimit = createRateLimiter(60, 60_000);
 const feedLimit = createRateLimiter(30, 60_000);

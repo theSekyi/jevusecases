@@ -27,3 +27,8 @@ test("a project's name cannot close the structured data's script tag", () => {
     "@type": "ListItem", position: 2, name: "</script><b>", item: "https://www.jevusecases.com/p/x",
   });
 });
+
+test("a project entered twice sends search engines to its main entry", () => {
+  const metadata = projectMetadata(makeProject({ id: "nasrallah-al-jev-cli" }));
+  expect(metadata.alternates).toEqual({ canonical: "https://www.jevusecases.com/p/jev-cli-cfca9402" });
+});

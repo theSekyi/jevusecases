@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { mainEntry } from "@/lib/duplicateProjects";
 import type { Project } from "@/lib/projects";
 import { SITE_NAME, SITE_URL, projectUrl } from "@/lib/site";
 
@@ -17,7 +18,7 @@ export function projectTitle(project: Project): string {
 export function projectMetadata(project: Project): Metadata {
   const title = projectTitle(project);
   const { description } = project;
-  const url = projectUrl(project.id);
+  const url = projectUrl(mainEntry(project.id));
   return {
     title: `${title} | Jev use case`,
     description,

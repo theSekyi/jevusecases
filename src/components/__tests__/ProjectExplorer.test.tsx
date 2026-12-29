@@ -276,6 +276,15 @@ describe("ProjectExplorer", () => {
       );
     });
 
+    test("opening a project keeps the ref tag and drops anything else in the address", () => {
+      window.history.replaceState(null, "", "/?ref=newsletter&utm_source=x");
+      render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
+
+      fireEvent.click(screen.getByRole("link", { name: /Jev Trader/ }));
+
+      expect(window.location.pathname + window.location.search).toBe("/p/trader?ref=newsletter");
+    });
+
     test("the tab carries the project's name while it is open", async () => {
       document.title = "Jev Use Cases";
       render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);

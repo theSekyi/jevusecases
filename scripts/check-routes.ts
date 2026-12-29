@@ -2,6 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { crawlProblems } from "./crawl.ts";
 
 /**
  * Serves the built site through the real Worker and Cloudflare's own asset handling, on this machine, and checks
@@ -88,32 +89,6 @@ function visitedPaths(): string[] {
   return (results as { path: string }[]).map((row) => row.path);
 }
 
-/** Follows ordinary links from the homepage, as a crawler without scripts would, for two steps. */
-async function unreachableProjects(): Promise<string[]> {
-  const problems: string[] = [];
-  const linksOn = async (path: string) => {
-    const response = await fetch(`http://localhost:${PORT}${path}`, { redirect: "manual" });
-    if (response.status !== 200) problems.push(`${path} is linked but answers ${response.status}`);
-    const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, "");
-    return [...html.matchAll(/<a\s[^>]*?href="(\/[^"#?]*)"/g)].map((match) => match[1]);
-  };
-  const reached = new Set(await linksOn("/"));
-  for (const path of [...reached].filter((path) => path.startsWith("/projects/page/"))) {
-    for (const link of await linksOn(path)) reached.add(link);
-  }
-  // The sitemap is compared with what links alone reach, so neither can hide a gap in the other.
-  const xml = await (await fetch(`http://localhost:${PORT}/sitemap.xml`)).text();
-  const listed = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
-  const linked = [...reached].filter((path) => path === "/" || path.startsWith("/p/") || path.startsWith("/projects/page/"));
-  const expected = new Set(linked.map((path) => `https://www.jevusecases.com${path}`));
-  if (new Set(listed).size !== listed.length) problems.push("the sitemap lists an address twice");
-  for (const url of listed) if (!expected.has(url)) problems.push(`the sitemap lists ${url}, which nothing links to`);
-  for (const url of expected) if (!listed.includes(url)) problems.push(`the sitemap leaves out ${url}`);
-  const missed = projects.filter(({ id }) => !reached.has(`/p/${id}`));
-  if (missed.length) problems.push(`${missed.length} projects are more than two links from the homepage: ${missed.slice(0, 5).map(({ id }) => id).join(", ")}`);
-  return problems;
-}
-
 async function ready(): Promise<void> {
   for (let attempt = 0; attempt < 120; attempt++) {
     if (server.exitCode !== null) break;
@@ -144,11 +119,14 @@ try {
   await run(CHECKS.filter((check) => check.status !== 200));
   if (visitedPaths().length) problems.push(`addresses without a page were recorded as visits: ${visitedPaths().join(" ")}`);
   await run(CHECKS.filter((check) => check.status === 200));
-  problems.push(...(await unreachableProjects()));
+  problems.push(...(await crawlProblems(async (path) => {
+    const response = await fetch(`http://localhost:${PORT}${path}`, { redirect: "manual" });
+    return { status: response.status, location: response.headers.get("location"), body: await response.text() };
+  }, projects.map(({ id }) => id))));
   // All of these come from one visitor within a few seconds, which counts as one visit, to the first page.
   if (visitedPaths().join(" ") !== "/") problems.push(`recorded visits to "${visitedPaths().join(" ")}", expected "/"`);
   if (problems.length) throw new Error(problems.join("\n"));
-  console.log(`${CHECKS.length} addresses answer as expected to GET and HEAD, missing pages record no visit, every project is within two links of the homepage, and the sitemap lists the same pages.`);
+  console.log(`${CHECKS.length} addresses answer as expected to GET and HEAD, missing pages record no visit, every project page works and is within two links of the homepage, and the sitemap agrees.`);
 } finally {
   if (server.exitCode === null) process.kill(-server.pid!);
   rmSync(state, { recursive: true, force: true, maxRetries: 5 });

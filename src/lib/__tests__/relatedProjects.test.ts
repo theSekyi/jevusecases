@@ -22,3 +22,8 @@ test("at most six are offered, in an order that does not depend on the input's",
   expect(relatedProjectFinder([invoice, ...many])(invoice).map((project) => project.id)).toEqual(["a", "b", "c", "d", "e", "f"]);
   expect(relatedProjectFinder([...many.reverse(), invoice])(invoice).map((project) => project.id)).toEqual(["a", "b", "c", "d", "e", "f"]);
 });
+
+test("two entries for one repository are offered once", () => {
+  const twin = { ...receipts, id: "receipts-twin" };
+  expect(relatedProjectFinder([invoice, receipts, twin])(invoice).map((project) => project.id)).toEqual(["receipts"]);
+});

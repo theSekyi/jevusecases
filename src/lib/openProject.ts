@@ -49,7 +49,9 @@ export function openProjectOnClick(event: MouseEvent<HTMLAnchorElement>, id: str
     return;
   }
   event.preventDefault();
-  window.history.pushState({ [STATE_KEY]: true }, "", projectPath(id));
+  // The tag that says where the visitor came from stays, so a reload or a new tab still carries it.
+  const ref = new URLSearchParams(window.location.search).get("ref");
+  window.history.pushState({ [STATE_KEY]: true }, "", `${projectPath(id)}${ref ? `?${new URLSearchParams({ ref })}` : ""}`);
   announceAddressChange();
 }
 
