@@ -15,7 +15,7 @@ describe("linkKinds", () => {
 
   test("the kinds that belong to a project need one, and the site-wide kinds never carry one", () => {
     expect(LINK_KINDS.filter(takesProject).sort()).toEqual(
-      ["author", "copy_install", "copy_link", "project_open", "share_x", "source", "tweet"].sort(),
+      ["author", "copy_install", "copy_link", "project_open", "share_x", "source", "tweet", "worked_example"].sort(),
     );
     expect(takesProject("submit")).toBe(false);
     expect(takesProject("footer_repo")).toBe(false);

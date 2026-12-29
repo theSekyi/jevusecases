@@ -50,7 +50,7 @@ export default function RoutingGuide() {
           </header>
           <section aria-labelledby="decisions" className="flex flex-col gap-4">
             <h2 className={heading} id="decisions">Which requests earned a switch?</h2>
-            <p>We gave Jev 1.13.0 the router’s four model options for each client. Every turn started on the strong tier with 500 context tokens. We included the optional Fable tier in the Claude list. The figures beside the model names are the confidence scores returned by Jev.</p>
+            <p>We gave Jev 1.13.0 the router’s four model options for each client. Every turn started on the strong tier with 500 context tokens. Both lists included the optional top tier, Fable or Astra, which the router leaves out by default. The figures beside the model names are the confidence scores returned by Jev.</p>
             <ol className="divide-y divide-bp-hairline rounded-lg border border-bp-hairline bg-bp-bg">
               {runs.filter((row) => row.client === "Claude").map(({ prompt }) => (
                 <li key={prompt} className="flex flex-col gap-3 p-4">

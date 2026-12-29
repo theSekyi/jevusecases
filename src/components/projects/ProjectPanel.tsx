@@ -58,9 +58,10 @@ export function ProjectPanel({ project, onClose }: { project: Project; onClose: 
         </div>
 
         <ProjectDetail project={project} titleId="panel-title" />
+        {/* Its own kind, because opening this panel has already counted as opening the project. */}
         {exampleIds.some((id) => id === project.id) && (
           <a href={projectPath(project.id) + "#worked-example"} target="_blank" rel="noopener noreferrer"
-            data-track="project_open" data-track-project={project.id}
+            data-track="worked_example" data-track-project={project.id}
             className="text-sm font-semibold text-bp-accent underline underline-offset-4">
             Read the worked example (new tab)
           </a>

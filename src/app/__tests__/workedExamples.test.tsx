@@ -58,7 +58,8 @@ test("gallery readers can reach the worked example without losing their place", 
   const link = screen.getByRole("link", { name: /Read the worked example/ });
   expect(link).toHaveAttribute("href", projectPath(project.id) + "#worked-example");
   expect(link).toHaveAttribute("target", "_blank");
-  expect(link).toHaveAttribute("data-track", "project_open");
+  // Opening the panel already counted as opening the project, so this is counted as its own kind.
+  expect(link).toHaveAttribute("data-track", "worked_example");
   expect(link).toHaveAttribute("data-track-project", project.id);
 });
 

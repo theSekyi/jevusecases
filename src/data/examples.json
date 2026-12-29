@@ -22,7 +22,7 @@
     "description": "A one-click Jev test on a local flight picker compared city names with airport codes. See how often each approach picked the right destination.",
     "method": "Browser test",
     "setup": "Make three local buttons for Zurich to London, the reverse journey and Zurich to Lisbon. Rotate their positions. Replace the correct label with “ZRH to LHR” on alternate trials.",
-    "result": "Both the exact-text script and Ultrafast’s action selector found the original label 10/10 times. With airport codes, the script found 0/10 and Jev found 10/10. Median time with Jev rose from 80 to 100 ms. The respective 95th percentiles were 376 and 159 ms.",
+    "result": "Both the exact-text script and Ultrafast’s action selector found the original label 10/10 times. With airport codes, the script found 0/10 and Jev found 10/10. Median time with Jev was 80 ms with city names and 100 ms with codes, too few trials to call a slowdown. The respective 95th percentiles were 376 and 159 ms.",
     "limit": "The script was faster with a stable label at 33 ms median. We timed page setup through the click in local Chrome with no retries. Ten trials make the 95th percentile the slowest run. This does not reproduce the author’s end-to-end flight search.",
     "source": "https://github.com/browser-use/jev-ultrafast/blob/86e0096bf086cc327dccfc365e6cf06af38ac7e6/jev_ultrafast/model.py#L81-L144"
   },
@@ -64,11 +64,11 @@
   },
   "anessbelbati-jev-rerank-bench": {
     "title": "Does Jev outrank Cohere when every query counts?",
-    "description": "Recomputing nDCG@10 on 1,617 saved searches reversed the ranking when each query received the same weight.",
+    "description": "On 1,617 saved searches, Jev and Cohere tie when each dataset counts once. Cohere leads when each search counts once.",
     "method": "Recomputed benchmark",
     "setup": "Use the same candidates and relevance labels for Jev’s four-level rubric and Cohere Rerank 4 Pro. Score the first ten results, giving higher ranks more credit. Keep the original order for ties.",
-    "result": "Across eight English datasets, averaging the eight scores gave Jev 0.692 and Cohere 0.691. Pooling all 1,617 queries gave Jev 0.738 and Cohere 0.756. Larger datasets now contributed more.",
-    "limit": "Choose weights that reflect your traffic before comparing models. We recomputed from saved rankings where the top 30 contained an answer. This excludes retrieval misses. The separate published negation test reports 71% versus 67% for Jev and Cohere.",
+    "result": "Averaging the scores of eight English datasets gave Jev 0.692 and Cohere 0.691. That is a tie: when we resampled the queries, the gap ran from 0.009 in Cohere’s favour to 0.012 in Jev’s. Pooling all 1,617 queries gave Jev 0.738 and Cohere 0.756, and Cohere stayed ahead in the resampling. Larger datasets now contributed more.",
+    "limit": "The author publishes both averages, and our recalculation from the saved rankings matched them. It covers queries where the top 30 contained an answer, so it excludes retrieval misses. Choose weights that reflect your traffic. The separate published negation test reports 71% versus 67% for Jev and Cohere.",
     "source": "https://github.com/anessbelbati/jev-rerank-bench/blob/fecba75a443c580a8979ce2587e2d452d4d8e511/README.md#L29-L37"
   },
   "akashpriyadarshii-jev-curate": {
@@ -176,7 +176,7 @@
     "method": "Documented rule replay",
     "setup": "Try three fixed scores first. At 0.79 the message waits. At 0.80 and 0.81 it gets a label. Next ask Jev to choose receipt, promotion or other for six invented messages.",
     "result": "Five suggestions met the cutoff and matched our labels. “Your order has shipped” was classified as other with 0.48 confidence, so the rule held it for review.",
-    "limit": "This checkout contains documentation and a licence. We reconstructed the rule independently without connecting a mailbox. Five correct automatic labels are too few to choose a production threshold.",
+    "limit": "We rebuilt the rule from the README without connecting a mailbox. The app’s code was still in an open pull request when we checked, and we did not run it. Five correct automatic labels are too few to choose a production threshold.",
     "source": "https://github.com/sora-33/jev-mail-sorter/blob/ad4b7cbe53e0b5190cbdbe3b9a9a93d1713be4cd/README.md#L98-L105"
   }
 }

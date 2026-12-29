@@ -3,6 +3,7 @@
 
 export const LINK_KINDS = [
   "project_open",
+  "worked_example",
   "source",
   "tweet",
   "author",
@@ -22,6 +23,7 @@ export function isLinkKind(value: unknown): value is LinkKind {
 /** The kinds that belong to one project, so a click of these names it. */
 const PROJECT_KINDS: ReadonlySet<LinkKind> = new Set([
   "project_open",
+  "worked_example",
   "source",
   "tweet",
   "author",
@@ -39,6 +41,7 @@ export const OUTGOING_KINDS = ["source", "tweet", "author"] as const satisfies r
 
 export const LINK_KIND_LABELS: Record<LinkKind, string> = {
   project_open: "Opened a project",
+  worked_example: "Followed a worked example link",
   source: "Followed a source link",
   tweet: "Followed an announcement link",
   author: "Followed an author link",
