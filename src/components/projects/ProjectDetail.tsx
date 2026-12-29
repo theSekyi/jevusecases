@@ -25,6 +25,8 @@ export function ProjectDetail({ project, titleId, ownPage = false }: { project: 
   const facts = projectFacts(project);
   const install = installCommand(project);
   const source = sourceLink(project);
+  // A recipe somewhere inside the repository, such as an open pull request, needs its own link.
+  const recipeHref = project.github && project.recipe?.link?.startsWith(`${project.github}/`) ? project.recipe.link : null;
 
   return (
     <>
@@ -76,7 +78,17 @@ export function ProjectDetail({ project, titleId, ownPage = false }: { project: 
         <Heading id="project-recipe" className="text-sm font-semibold">
           Try it
         </Heading>
-        {project.recipe && <p className="text-sm text-bp-secondary">{project.recipe.type}</p>}
+        {project.recipe && (
+          <p className="text-sm text-bp-secondary">
+            {recipeHref ? (
+              <a href={recipeHref} target="_blank" rel="noopener noreferrer" data-track="source" data-track-project={project.id} className={linkClass}>
+                {project.recipe.type}
+              </a>
+            ) : (
+              project.recipe.type
+            )}
+          </p>
+        )}
         {install && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-bp-hairline bg-bp-bg p-3">
             {/* A long command scrolls sideways, so the keyboard must be able to reach it. */}

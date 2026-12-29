@@ -37,11 +37,11 @@
   },
   "godsboy-jev-agent-skill-router": {
     "title": "When should an agent skip a skill?",
-    "description": "A poem about the weather can trigger a forecast tool. Compare lexical matching with Jev’s routing, review and no-skill decisions.",
+    "description": "Jev picked the right option for six requests, but the router’s own cutoffs still sent every direct request to a person for review.",
     "method": "Router replay",
     "setup": "Offer calendar, weather and expense skills. Try three direct requests, two ordinary writing or explanation tasks and the ambiguous “Check tomorrow”. Compare the published lexical baseline with the router.",
-    "result": "Word matching sent a weather poem and a calendar explanation to tools. Jev skipped both, but sent the other four prompts to review, including all three direct requests. No specialist ran.",
-    "limit": "Count useful routes as well as mistakes. This six-prompt test exposes the cost of abstaining. The author’s 68/72 result used a different synthetic catalogue and reused examples during tuning.",
+    "result": "Word matching sent a weather poem and a calendar explanation to tools. Jev chose the right option all six times, including no skill for those two. The router’s cutoffs then overruled three of them: every direct request went to review, as did the ambiguous prompt. No specialist ran.",
+    "limit": "Log the model’s choice and the router’s decision separately, or you will blame the wrong one. Tune the cutoffs on your own requests. The author’s 68/72 result used a different synthetic catalogue and reused examples during tuning.",
     "source": "https://github.com/GodsBoy/jev-agent-skill-router/blob/e481a06ca37245cb579693d03e71d1c7282334db/src/jev_router/router.py#L96-L168"
   },
   "danielgshea-jev-as-a-judge": {
@@ -103,17 +103,17 @@
     "description": "Group six Parquet tickets by a typed category. A filter and a warm cache change how many distinct classifications the query needs.",
     "method": "DuckDB simulation",
     "setup": "Create six tickets by repeating three messages twice. Map a duplicate charge to billing, a failed sign-in to account and a dark mode request to product. Cast the labels to an ENUM and group by that column.",
-    "result": "The first query returned two rows per category from three distinct decisions. Filtering to active tickets first returned two billing tickets and one account ticket from two decisions. A repeat in each session added none.",
+    "result": "The first query counted two tickets per category from three distinct decisions. Filtering to active tickets first returned two billing tickets and one account ticket from two decisions. A repeat in each session added none.",
     "limit": "Count unique inputs alongside rows. This ran in DuckDB with a local function, saved Jev answers and an explicit cache. The extension provides its own typed jev_choice function and cache.",
     "source": "https://github.com/colliber/duckdb-jev/blob/fad67eb4a1def91fcf1efbc96bdf5e6e11208644/README.md#L30-L71"
   },
   "devagrawal09-jev-review": {
     "title": "Can a Git diff reveal a broken date contract?",
-    "description": "A change to date formatting looks harmless until the reviewer sees the importer. Compare Jev’s answer with and without that constraint.",
+    "description": "Describe a date format change to Jev, with and without the rule the importer enforces. Its answer depends on seeing that rule.",
     "method": "Independent Jev test",
-    "setup": "Replace an ISO formatter with an explicit format. Try YYYY-MM-DD and DD/MM/YYYY. First show only the change, then add the importer’s requirement for a four-digit year followed by month and day.",
-    "result": "The incompatible change scored 0.46 for a demonstrated break from the diff alone and 0.84 with the importer included. The compatible change stayed below 0.20 both times. A format check rejected 04/07/2026 and accepted 2026-07-04.",
-    "limit": "Include the consuming code in a review when the contract lives elsewhere. We supplied the relevant excerpt ourselves. This does not show whether the project’s full scanner would find it unaided.",
+    "setup": "Describe a change from an ISO formatter to an explicit format. Try YYYY-MM-DD and DD/MM/YYYY. First give Jev only the one-line change, then add a sentence saying the importer accepts only YYYY-MM-DD.",
+    "result": "The incompatible change scored 0.46 for a demonstrated break from the change alone and 0.84 with the importer’s rule added. The compatible change stayed below 0.20 both times. A format check rejected 04/07/2026 and accepted 2026-07-04.",
+    "limit": "Include the rule in a review when it lives in another file. This was a synthetic test of one sentence, not real importer code or a real diff. It does not show whether the project’s own scanner would find the rule.",
     "source": "https://github.com/devagrawal09/jev-review/blob/31f89602797fb7bea007f8a480bf368bf564954e/README.md#L19-L28"
   },
   "jkudish-jev-mcp": {

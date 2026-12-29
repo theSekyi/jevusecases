@@ -14,6 +14,7 @@ import { generateMetadata } from "../p/[id]/page";
 import sitemap from "../sitemap";
 
 const projects = getProjects();
+const ROUTING_IDS = ["gargpratyush-jev-router", "godsboy-jev-agent-skill-router", "billionsbobby-jevrouter", "jkudish-jev-mcp"];
 
 test("every example belongs to a published canonical project and cites its own pinned repository", async () => {
   expect(Object.keys(examples).sort()).toEqual([...exampleIds].sort());
@@ -39,7 +40,7 @@ test("every example belongs to a published canonical project and cites its own p
     const source = area.getByRole("link", { name: "Source at tested revision" });
     expect(source).toHaveAttribute("href", example.source);
     expect(source).toHaveAttribute("data-track-project", id);
-    expect(!!view.container.querySelector(`a[href="${routingPath}"]`)).toBe(routingProjects.some((p) => p.id === id));
+    expect(!!view.container.querySelector(`a[href="${routingPath}"]`)).toBe(ROUTING_IDS.includes(id));
     view.unmount();
   }
 });
@@ -58,6 +59,8 @@ test("gallery readers can reach the worked example without losing their place", 
   const link = screen.getByRole("link", { name: /Read the worked example/ });
   expect(link).toHaveAttribute("href", projectPath(project.id) + "#worked-example");
   expect(link).toHaveAttribute("target", "_blank");
+  // Without a referrer the visit would be recorded as a direct arrival.
+  expect(link).toHaveAttribute("rel", "noopener");
   // Opening the panel already counted as opening the project, so this is counted as its own kind.
   expect(link).toHaveAttribute("data-track", "worked_example");
   expect(link).toHaveAttribute("data-track-project", project.id);
@@ -70,7 +73,7 @@ test("the guide has a single canonical URL and connects four distinct decisions 
   expect(metadata.alternates?.canonical).toBe(SITE_URL + routingPath);
   expect(sitemap().filter((row) => row.url === SITE_URL + routingPath)).toHaveLength(1);
   expect(JSON.parse(view.container.querySelector("script")!.textContent!).headline).toBe(routingTitle);
-  expect(new Set(routingProjects.map((entry) => entry.id)).size).toBe(4);
+  expect(routingProjects.map((entry) => entry.id)).toEqual(ROUTING_IDS);
   for (const { id, name } of routingProjects) {
     expect(screen.getByRole("link", { name: name + " example" })).toHaveAttribute("href", projectPath(id));
     expect(screen.getByRole("link", { name: name + " source" })).toHaveAttribute("href", examples[id].source);
@@ -94,3 +97,16 @@ test("the recorded choices reproduce two switches, two strong decisions and two 
   }
 });
 
+
+test("a link to another project's example counts as opening that project", () => {
+  render(<WorkedExample id="tamaratran-jev-pruner" />);
+  const link = screen.getByRole("link", { name: "Compare compacting a conversation after the run" });
+  expect(link).toHaveAttribute("href", "/p/tamaratran-fast-jev-compaction");
+  expect(link).toHaveAttribute("data-track", "project_open");
+  expect(link).toHaveAttribute("data-track-project", "tamaratran-fast-jev-compaction");
+});
+
+test("a project whose code waits in a pull request links to that pull request", () => {
+  render(<ProjectPanel project={projects.find((p) => p.id === "sora-33-jev-mail-sorter")!} onClose={() => {}} />);
+  expect(screen.getByRole("link", { name: "source code in an open pull request" })).toHaveAttribute("href", "https://github.com/sora-33/jev-mail-sorter/pull/1");
+});

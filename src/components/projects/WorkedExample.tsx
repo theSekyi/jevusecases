@@ -35,7 +35,7 @@ export function WorkedExample({ id }: { id: string }) {
         <a className={linkClass} href={example.source} data-track="source" data-track-project={id}>Source at tested revision</a>
       </p>
       {routing && <a className={`text-sm ${linkClass}`} href={routingPath}>Jev model routing for Claude Code and Codex</a>}
-      {pair && <a className={`text-sm ${linkClass}`} href={projectPath(pair[0])}>{pair[1]}</a>}
+      {pair && <a className={`text-sm ${linkClass}`} href={projectPath(pair[0])} data-track="project_open" data-track-project={pair[0]}>{pair[1]}</a>}
     </section>
   );
 }
