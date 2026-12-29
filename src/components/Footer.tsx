@@ -8,10 +8,10 @@ export function Footer() {
           JEVUSECASES — WHAT PEOPLE ARE SHIPPING WITH JEV
         </span>
         <div className="flex gap-6 font-bp-mono text-[10px] tracking-widest">
-          <Link href="/submit" data-track="submit" className="text-bp-secondary hover:text-bp-accent">
+          <Link href="/submit" data-track="submit" className="py-1.5 text-bp-secondary hover:text-bp-accent">
             SUBMIT A PROJECT
           </Link>
-          <Link href="/privacy" className="text-bp-secondary hover:text-bp-accent">
+          <Link href="/privacy" className="py-1.5 text-bp-secondary hover:text-bp-accent">
             PRIVACY
           </Link>
           <a
@@ -19,7 +19,7 @@ export function Footer() {
             target="_blank"
             rel="noopener noreferrer"
             data-track="footer_repo"
-            className="text-bp-secondary hover:text-bp-accent"
+            className="py-1.5 text-bp-secondary hover:text-bp-accent"
           >
             SOURCE
           </a>
