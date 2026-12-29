@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CATEGORIES } from "@/lib/projectSchema";
 import { validateSubmission, type SubmissionFieldErrors, type SubmissionInput } from "@/lib/submission";
 import { Field, fieldProps, inputClass, primaryButtonClass } from "@/components/FormField";
@@ -22,6 +22,13 @@ export default function SubmitPage() {
   const [fieldErrors, setFieldErrors] = useState<SubmissionFieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
   const [formError, setFormError] = useState<string | null>(null);
+
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // A refused form puts the reader at the first field to correct, whose message is then read out with it.
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length) formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+  }, [fieldErrors]);
 
   function setField(field: keyof FieldValues, value: string) {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -94,7 +101,7 @@ export default function SubmitPage() {
 
   return (
     <main className="flex flex-1 justify-center bg-bp-bg px-6 py-16 font-bp-sans text-bp-ink">
-      <form onSubmit={handleSubmit} noValidate className="flex w-full max-w-xl flex-col gap-6">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex w-full max-w-xl flex-col gap-6">
         <div className="flex flex-col gap-1">
           <span className="font-bp-mono text-[11px] tracking-widest text-bp-accent">SUBMIT A PROJECT</span>
           <h1 className="text-3xl font-bold">Tell us what you built with Jev.</h1>
@@ -130,7 +137,8 @@ export default function SubmitPage() {
             {...fieldProps("category", fieldErrors.category)}
             value={values.category}
             onChange={(e) => setField("category", e.target.value)}
-            className={inputClass}
+            // Safari ignores a menu's padding, so without a height it is too thin to tap.
+            className={`${inputClass} h-10`}
           >
             <option value="">Choose a category</option>
             {CATEGORIES.map((category) => (

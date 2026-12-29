@@ -79,7 +79,8 @@ export function ProjectDetail({ project, titleId, ownPage = false }: { project: 
         {project.recipe && <p className="text-sm text-bp-secondary">{project.recipe.type}</p>}
         {install && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-bp-hairline bg-bp-bg p-3">
-            <code className="min-w-0 overflow-x-auto whitespace-nowrap font-bp-mono text-sm">{install}</code>
+            {/* A long command scrolls sideways, so the keyboard must be able to reach it. */}
+            <code tabIndex={0} className="min-w-0 overflow-x-auto whitespace-nowrap font-bp-mono text-sm">{install}</code>
             <CopyButton text={install} label="install command" track={{ kind: "copy_install", project: project.id }} />
           </div>
         )}

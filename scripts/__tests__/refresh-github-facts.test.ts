@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { lookUp, nextFacts, type Repository } from "../refresh-github-facts";
+import { lookUp, nextFacts, refreshFacts, staleFacts, type Lookup, type Repository } from "../refresh-github-facts";
 
 const tool: Repository = {
   nameWithOwner: "Ann/Tool", visibility: "PUBLIC", isArchived: false, isEmpty: false, stargazerCount: 12,
@@ -62,4 +62,40 @@ test("a lost connection or a broken answer makes that batch unclear instead of s
   const garbled = (async () => new Response("<html>")) as unknown as typeof fetch;
   expect(await lookUp(["https://github.com/ann/tool"], "token", offline)).toEqual([undefined]);
   expect(await lookUp(["https://github.com/ann/tool"], "token", garbled)).toEqual([undefined]);
+});
+
+test("a rate limit reported inside a successful answer also makes every repository unclear", async () => {
+  const limited = (async () => Response.json({ errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] })) as unknown as typeof fetch;
+  expect(await lookUp(["https://github.com/ann/tool"], "token", limited)).toEqual([undefined]);
+});
+
+/** 51 repositories, one more than fits in a batch, each known since 1 November with 9 stars. */
+const keys = Array.from({ length: 51 }, (_, index) => `https://github.com/ann/tool${index}`);
+const everyKnown = Object.fromEntries(keys.map((key) => [key, known]));
+
+test("a rate limit part of the way keeps the last batch's facts and date, and updates the rest", async () => {
+  const answers: Lookup[][] = [Array(50).fill(tool), [undefined]];
+  const { facts, counts } = await refreshFacts(keys, everyKnown, "2026-12-28", async () => answers.shift()!);
+
+  expect(facts["https://github.com/ann/tool0"]).toMatchObject({ checked: "2026-12-28", stars: 12 });
+  expect(facts["https://github.com/ann/tool50"]).toMatchObject({ checked: "2026-11-01", stars: 9 });
+  expect(counts).toEqual({ found: 50, moved: 50, missing: 0, unclear: 1 });
+  expect(staleFacts(facts, "2026-12-28")).toEqual(["https://github.com/ann/tool50"]);
+});
+
+test("when GitHub answers nothing, every fact stays exactly as it was", async () => {
+  const { facts, counts } = await refreshFacts(keys, everyKnown, "2026-12-28", async (batch) => batch.map(() => undefined));
+  expect(facts).toEqual(everyKnown);
+  expect(counts.unclear).toBe(51);
+});
+
+test("a repository that left the catalogue is dropped, and a new one without an answer is not invented", async () => {
+  const { facts } = await refreshFacts(["https://github.com/ann/new"], { "https://github.com/ann/old": known }, "2026-12-28", async () => [undefined]);
+  expect(facts).toEqual({});
+});
+
+test("a repository that comes back replaces its missing record", async () => {
+  const gone = { "https://github.com/ann/tool": { checked: "2026-11-01", missing: true as const } };
+  const { facts } = await refreshFacts(["https://github.com/ann/tool"], gone, "2026-12-28", async () => [tool]);
+  expect(facts["https://github.com/ann/tool"]).toMatchObject({ checked: "2026-12-28", license: "MIT", stars: 12 });
 });
