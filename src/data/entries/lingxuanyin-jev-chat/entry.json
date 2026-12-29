@@ -2,7 +2,7 @@
   "id": "lingxuanyin-jev-chat",
   "project": "Lexicon Lab",
   "description": "A chat experiment that builds each reply by choosing words one at a time from a dictionary. It is not affiliated with TypeSafe AI.",
-  "github": "https://github.com/LingXuanYin/jev-chat",
+  "github": null,
   "website": "https://cohub.live/ncyg191125/jev-chat/w/jev-chat",
   "how_used_jev": "Jev, called through AI SDK 7 and the gateway, chooses each next word from indexed dictionary options.",
   "source_tweet": null,
@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "open-source implementation",
-    "link": "https://github.com/LingXuanYin/jev-chat"
-  }
+  "recipe": null
 }

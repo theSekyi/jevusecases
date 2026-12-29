@@ -2,7 +2,7 @@
   "id": "ndolinschi-trustgate",
   "project": "TrustGate",
   "description": "A trust and safety gate for independent media.",
-  "github": "https://github.com/ndolinschi/trustgate",
+  "github": null,
   "website": "https://trustgate-mu.vercel.app",
   "how_used_jev": "Jev makes the trust and safety decisions for the gate.",
   "source_tweet": null,
@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "open-source implementation",
-    "link": "https://github.com/ndolinschi/trustgate"
-  }
+  "recipe": null
 }

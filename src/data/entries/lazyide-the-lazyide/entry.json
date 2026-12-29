@@ -27,7 +27,7 @@
     "notes": "explicitly fails open (lets routing through) if Jev fails - worth a Watchdog-lens note on what 'fails open' means for a routing decision"
   },
   "recipe": {
-    "type": "open-source implementation",
+    "type": "source code with use restrictions",
     "link": "https://github.com/LazyGod75/The-LazyIDE"
   }
 }

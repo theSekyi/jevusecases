@@ -2,7 +2,7 @@
   "id": "skastr0-junto",
   "project": "Junto",
   "description": "A local desktop canvas for coding agents, terminals, and browser pages. You draw the structure, and the agents work together inside it.",
-  "github": "https://github.com/skastr0/junto",
+  "github": null,
   "website": "https://juntoagents.com",
   "how_used_jev": "It uses the TypeSafe SDK to ask Jev an awareness question.",
   "source_tweet": null,
@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "open-source implementation",
-    "link": "https://github.com/skastr0/junto"
-  }
+  "recipe": null
 }

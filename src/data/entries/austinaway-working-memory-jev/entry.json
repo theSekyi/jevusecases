@@ -16,7 +16,7 @@
   "jaggedness_reports": [],
   "security_status": null,
   "recipe": {
-    "type": "open-source implementation",
+    "type": "source code with use restrictions",
     "link": "https://github.com/AustinAWay/Working-Memory-Jev"
   }
 }

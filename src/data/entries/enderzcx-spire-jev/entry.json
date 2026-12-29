@@ -2,7 +2,7 @@
   "id": "enderzcx-spire-jev",
   "project": "Spire Jev",
   "description": "Plays Slay the Spire 2 as an experimental AI player through a local mod. A main model plans and code plays the cards.",
-  "github": "https://github.com/enderzcx/spire-jev",
+  "github": "https://github.com/enderzcx/spire-ctl",
   "website": null,
   "how_used_jev": "Jev picks single moves and short plans in normal combat. When Jev has low confidence, control goes back to the main model.",
   "source_tweet": null,
@@ -17,6 +17,6 @@
   "security_status": null,
   "recipe": {
     "type": "open-source implementation",
-    "link": "https://github.com/enderzcx/spire-jev"
+    "link": "https://github.com/enderzcx/spire-ctl"
   }
 }

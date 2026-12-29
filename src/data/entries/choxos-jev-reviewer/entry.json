@@ -2,7 +2,7 @@
   "id": "choxos-jev-reviewer",
   "project": "Jev Reviewer",
   "description": "Helps with data extraction for systematic reviews from trial reports and supplements. Files stay in your browser.",
-  "github": "https://github.com/choxos/jev-reviewer",
+  "github": null,
   "website": "https://jevreviewer.xera.ac",
   "how_used_jev": "Jev points at the lines that answer each extraction question. Every answer is a verbatim quote with its page, which you check before export.",
   "source_tweet": null,
@@ -15,8 +15,5 @@
   "benchmark": null,
   "jaggedness_reports": [],
   "security_status": null,
-  "recipe": {
-    "type": "open-source implementation",
-    "link": "https://github.com/choxos/jev-reviewer"
-  }
+  "recipe": null
 }
