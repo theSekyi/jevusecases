@@ -40,3 +40,9 @@ test("a review of a project that claims nothing adds nothing", () => {
   const single = makeProject({ id: "a", project: "a", benchmark: claim });
   expect(rankBySupport([quiet, single], { "z-quiet": review("independent"), a: review("single-run") }, "2026-12-28").map((project) => project.id)).toEqual(["a", "z-quiet"]);
 });
+
+test("a recipe never lifts an unsupported claim over a supported one, however old the support", () => {
+  const unsupported = makeProject({ id: "a", project: "a", benchmark: claim, recipe: { type: "npm package" } });
+  const supported = makeProject({ id: "b", project: "b", benchmark: claim, recipe: null });
+  expect(rankBySupport([unsupported, supported], { b: review("single-run", "2025-06-01") }, "2026-12-28").map((project) => project.id)).toEqual(["b", "a"]);
+});

@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { hasNumbers, projectFacts } from "../src/lib/projectFacts.ts";
 import type { Project } from "../src/lib/projects.ts";
+import { ENTRIES_DIR, listEntryDirs, readEntry } from "./generate-projects-data.ts";
 
 /**
  * A prototype: ranks projects by how well their evidence is supported, instead of by how much they claim. The site
@@ -36,12 +36,13 @@ export function supportScore(project: Project, review: Review | undefined, today
   return age > STALE_AFTER_DAYS ? weight / 2 : weight;
 }
 
-/** Best supported first. Projects with equal support keep the order they have by date and name. */
+/** Best supported first. Only between projects with equal support does a recipe count, then the date and the name. */
 export function rankBySupport(projects: Project[], reviews: Readonly<Record<string, Review>>, today: string): Project[] {
-  const score = new Map(projects.map((project) => [project.id, supportScore(project, reviews[project.id], today) + (project.recipe ? 1 : 0)]));
+  const score = new Map(projects.map((project) => [project.id, supportScore(project, reviews[project.id], today)]));
   return [...projects].sort(
     (a, b) =>
       score.get(b.id)! - score.get(a.id)! ||
+      Number(b.recipe !== null) - Number(a.recipe !== null) ||
       b.date_found.localeCompare(a.date_found) ||
       a.project.localeCompare(b.project, "en") ||
       (a.id < b.id ? -1 : 1),
@@ -52,7 +53,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // The site's modules import each other as "@/lib/...", which only its own build understands.
   registerHooks({ resolve: (name, context, next) => next(name.startsWith("@/") ? new URL(`../src/${name.slice(2)}.ts`, import.meta.url).href : name, context) });
   const { sortProjects } = await import("../src/lib/projectSearch.ts");
-  const projects = (JSON.parse(readFileSync(new URL("../src/data/projects.json", import.meta.url), "utf8")) as Project[]).filter((project) => project.is_build);
+  const { PAGE_SIZE } = await import("../src/lib/projectPages.ts");
+  const projects = listEntryDirs(ENTRIES_DIR).map((name) => readEntry(ENTRIES_DIR, name)).filter((entry) => entry.is_build);
   const today = new Date().toISOString().slice(0, 10);
   const before = sortProjects(projects, "evidence");
   const after = rankBySupport(projects, REVIEWS, today);
@@ -61,6 +63,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const project of after.filter((project) => projectFacts(project).length > 0)) {
     console.log(`${String(place(before, project.id)).padStart(4)} -> ${String(place(after, project.id)).padEnd(4)} ${project.project} | ${REVIEWS[project.id]?.support ?? "unsupported"}${hasNumbers(project) ? "" : ", no measurement"}`);
   }
-  const firstPage = new Set(before.slice(0, 49).map((project) => project.id));
-  console.log(`First page: ${after.slice(0, 49).filter((project) => !firstPage.has(project.id)).length} of 49 projects would change.`);
+  // The featured project sits above the lists and takes no place in them.
+  const pageOf = (order: Project[]) => {
+    const featured = order.find((project) => projectFacts(project).length > 0);
+    const listed = order.filter((project) => project !== featured);
+    return new Map(order.map((project) => [project.id, project === featured ? 0 : Math.floor(listed.indexOf(project) / PAGE_SIZE) + 1]));
+  };
+  const [pagesBefore, pagesAfter] = [pageOf(before), pageOf(after)];
+  const moved = projects.filter((project) => pagesBefore.get(project.id) !== pagesAfter.get(project.id));
+  console.log(`Featured project: ${pagesBefore.get(after[0].id) === 0 ? "the same" : "different"}. ${moved.length} of ${projects.length} projects would move to another list page.`);
 }
