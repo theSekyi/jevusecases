@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { exportProblems } from "../check-export";
+import { exportProblems, repeatedTitles } from "../check-export";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000", "hex");
 let out: string;
@@ -51,4 +51,17 @@ test("a share image left over from a removed project is named", () => {
 test("an empty catalogue never passes", () => {
   rmSync(join(out, "p"), { recursive: true });
   expect(exportProblems(out, [])).toEqual(["The catalogue is empty"]);
+});
+
+test("two project pages with one title are named, whatever the letter case", () => {
+  write("p/alpha.html", "<title>Tool by @ann</title>");
+  write("p/beta.html", "<title>tool by @ann</title>");
+  write("p/gamma.html", "<title>Tool by @cat</title>");
+  expect(repeatedTitles(out, ["alpha", "beta", "gamma"])).toEqual(['"tool by @ann": alpha, beta']);
+});
+
+test("an entry marked as a duplicate may share its main entry's title", () => {
+  write("p/jev-cli-cfca9402.html", "<title>jev-cli</title>");
+  write("p/nasrallah-al-jev-cli.html", "<title>jev-cli</title>");
+  expect(repeatedTitles(out, ["jev-cli-cfca9402", "nasrallah-al-jev-cli"])).toEqual([]);
 });

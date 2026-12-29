@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vi
 import { readFileSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import worker, { createWorker } from "../../worker";
+import { projectPages } from "../projectPages";
+import { getProjects } from "../projects";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { verifyAccessIdentity } from "../accessIdentity";
 import { D1Store } from "../d1Store";
@@ -428,4 +430,16 @@ test.each(["/no-such-page", "/p/no-such-project", "/p/%E0%A4%A", "/admin/traffic
   const init = { method: "POST", body: JSON.stringify({ kind: "submit" }), headers: { referer: `https://www.jevusecases.com${path}` } };
   expect((await call("/api/link-click", init)).status).toBe(204);
   expect((await DB.prepare("SELECT count(*) AS count FROM link_clicks").all()).results).toEqual([{ count: 0 }]);
+});
+test("the last list page counts as a visit, and an address far past it does not", async () => {
+  const last = projectPages(getProjects()).pages.length;
+  await call(`/projects/page/${last}`);
+  await call("/projects/page/999", { headers: { "cf-connecting-ip": "192.0.2.77" } });
+  await call("/projects/page/02", { headers: { "cf-connecting-ip": "192.0.2.78" } });
+  expect(await rows("SELECT path FROM visitor_events")).toEqual([{ path: `/projects/page/${last}` }]);
+});
+test("page one of the lists is the homepage", async () => {
+  const response = await call("/projects/page/1?ref=x");
+  expect(response.status).toBe(308);
+  expect(response.headers.get("location")).toBe("https://www.jevusecases.com/?ref=x");
 });

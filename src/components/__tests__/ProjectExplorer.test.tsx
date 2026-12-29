@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ProjectExplorer } from "../ProjectExplorer";
 import { getProjects } from "@/lib/projects";
-import { PAGE_SIZE } from "@/lib/usePages";
+import { PAGE_SIZE } from "@/lib/projectPages";
 import { FIXTURE_PROJECTS, fsd, guard, makeProject, trader } from "@/lib/__tests__/fixtures";
 
 const cardTitles = () => screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
@@ -31,9 +31,7 @@ describe("ProjectExplorer", () => {
   test("leads with the message, a search box, and the strongest project featured", () => {
     render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "What people replaced with Jev, and everything they're shipping with it.",
-    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("What can you build with Jev?");
     expect(search()).toHaveAttribute("placeholder", `Search ${FIXTURE_PROJECTS.length} projects`);
     expect(screen.getByText("Strongest evidence")).toBeInTheDocument();
     expect(screen.getByText(`${FIXTURE_PROJECTS.length} projects`)).toBeInTheDocument();
@@ -77,6 +75,17 @@ describe("ProjectExplorer", () => {
       fireEvent.click(showMore());
       expect(cardTitles()).toHaveLength(many.length);
       expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).not.toBeInTheDocument();
+    });
+
+    test("links every page of the directory, but not from a filtered view", () => {
+      render(<ProjectExplorer projects={many} />);
+      const nav = screen.getByRole("navigation", { name: "Project pages" });
+      expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+        "/projects/page/2", "/projects/page/3", "/projects/page/2",
+      ]);
+
+      fireEvent.change(search(), { target: { value: "project" } });
+      expect(screen.queryByRole("navigation", { name: "Project pages" })).not.toBeInTheDocument();
     });
 
     test("moves focus to the first new card", async () => {
@@ -216,11 +225,11 @@ describe("ProjectExplorer", () => {
   });
 
   describe("project panel", () => {
-    test("every card is a link that opens its own panel through the URL hash", () => {
+    test("every card links to its project's own page", () => {
       render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
 
       const link = screen.getByRole("link", { name: /Jev Trader/ });
-      expect(link).toHaveAttribute("href", "#trader");
+      expect(link).toHaveAttribute("href", "/p/trader");
       expect(link).toHaveAttribute("aria-haspopup", "dialog");
     });
 
@@ -236,7 +245,7 @@ describe("ProjectExplorer", () => {
       fireEvent.click(link);
       expect(push).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("dialog", { name: "Jev Trader" })).toBeInTheDocument();
-      expect(window.location.hash).toBe("#trader");
+      expect(window.location.pathname).toBe("/p/trader");
       push.mockRestore();
     });
 
@@ -265,6 +274,55 @@ describe("ProjectExplorer", () => {
         "href",
         "https://x.com/ok_name",
       );
+    });
+
+    test("opening a project keeps the ref tag and drops anything else in the address", () => {
+      window.history.replaceState(null, "", "/?ref=newsletter&utm_source=x");
+      render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
+
+      fireEvent.click(screen.getByRole("link", { name: /Jev Trader/ }));
+
+      expect(window.location.pathname + window.location.search).toBe("/p/trader?ref=newsletter");
+    });
+
+    test("the tab carries the project's name while it is open", async () => {
+      document.title = "Jev Use Cases";
+      render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
+      fireEvent.click(screen.getByRole("link", { name: /Jev Trader/ }));
+      expect(document.title).toMatch(/^Jev Trader by .* \| Jev use case$/);
+
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Close/ }));
+      await waitFor(() => expect(document.title).toBe("Jev Use Cases"));
+    });
+
+    test("Forward opens the project again, and the search is still there after closing", async () => {
+      render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
+      fireEvent.change(search(), { target: { value: "trader" } });
+      fireEvent.click(screen.getByRole("link", { name: /Jev Trader/ }));
+
+      act(() => window.history.back());
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(search()).toHaveValue("trader");
+
+      act(() => window.history.forward());
+      expect(await screen.findByRole("dialog", { name: "Jev Trader" })).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/p/trader");
+    });
+
+    test("an old shared link keeps its ref tag when the panel closes", async () => {
+      window.history.replaceState(null, "", "/?ref=x-share#trader");
+      render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
+
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Jev Trader" })).getByRole("button", { name: /Close/ }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe("/?ref=x-share");
+    });
+
+    test("a broken address opens nothing", () => {
+      window.history.replaceState(null, "", "/#%E0%A4%A");
+      render(<ProjectExplorer projects={FIXTURE_PROJECTS} />);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     test("opens straight from a shared link and ignores a hash that is not a project", () => {

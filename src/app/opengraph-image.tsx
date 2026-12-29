@@ -9,7 +9,7 @@ export const contentType = "image/png";
 export default function Image() {
   return shareCard({
     eyebrow: "Built with Jev",
-    title: "What people replaced with Jev, and what they ship with it",
+    title: "What can you build with Jev?",
     body: `${getProjects().length} projects built with or around Jev, how each one works, and the code where it is public.`,
     footerRight: "jevusecases.com",
   });

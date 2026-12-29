@@ -2,6 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { crawlProblems } from "./crawl.ts";
 
 /**
  * Serves the built site through the real Worker and Cloudflare's own asset handling, on this machine, and checks
@@ -20,6 +21,7 @@ interface RouteCheck {
   location?: string;
 }
 
+const PORT = 8799;
 const MISSING = "This page doesn&#x27;t exist";
 /** The structured data that names the whole site. Only the homepage may carry it. */
 const SITE_IDENTITY = '"@type":"WebSite"';
@@ -48,13 +50,17 @@ const CHECKS: RouteCheck[] = [
   { path: "/p/does-not-exist/opengraph-image", status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
   { path: `/p/${project.toUpperCase()}`, status: 404, type: "text/html", contains: [MISSING], lacks: SITE_IDENTITY },
   { path: "/no-such-page", status: 404, type: "text/html", contains: ['href="/"'] },
+  { path: "/projects/page/1", status: 308, location: `http://localhost:${PORT}/` },
+  { path: "/projects/page/9999", status: 404, type: "text/html", contains: [MISSING] },
+  { path: "/projects/page/2", status: 200, type: "text/html", contains: ['<link rel="canonical" href="https://www.jevusecases.com/projects/page/2"/>'], lacks: SITE_IDENTITY },
+  { path: "/sitemap.xml", status: 200, type: "application/xml" },
+  { path: "/robots.txt", status: 200, type: "text/plain", contains: ["User-Agent: *\nAllow: /\n", "Sitemap: https://www.jevusecases.com/sitemap.xml"], lacks: "Disallow" },
   { path: "/api/no-such-route", status: 404, type: "application/json", contains: ['"not_found"'] },
   { path: "/admin", status: 401, type: "application/json", contains: ['"unauthorized"'] },
   { path: "/admin.html", status: 401, type: "application/json", contains: ['"unauthorized"'] },
   { path: "/admin/no-such-page", status: 401, type: "application/json", contains: ['"unauthorized"'] },
 ];
 
-const PORT = 8799;
 const state = mkdtempSync(join(tmpdir(), "jev-routes-"));
 const local = ["--local", "--persist-to", state];
 const wrangler = (...args: string[]) => execFileSync("npx", ["wrangler", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -85,6 +91,7 @@ function visitedPaths(): string[] {
 
 async function ready(): Promise<void> {
   for (let attempt = 0; attempt < 120; attempt++) {
+    if (server.exitCode !== null) break;
     try {
       await fetch(`http://localhost:${PORT}/api/no-such-route`);
       return;
@@ -92,12 +99,15 @@ async function ready(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
-  throw new Error("The local Worker did not start");
+  throw new Error(`The local Worker did not start:\n${output.slice(-2000)}`);
 }
 
 wrangler("d1", "migrations", "apply", "DB", ...local);
 // As production, because only production records visits. The database is still the temporary local one.
-const server = spawn("npx", ["wrangler", "dev", "--port", String(PORT), ...local, "--var", "APP_ENV:production"], { detached: true, stdio: "ignore" });
+const server = spawn("npx", ["wrangler", "dev", "--port", String(PORT), ...local, "--var", "APP_ENV:production"], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+let output = "";
+server.stdout.on("data", (chunk) => { output += chunk; });
+server.stderr.on("data", (chunk) => { output += chunk; });
 try {
   await ready();
   const problems: string[] = [];
@@ -109,11 +119,15 @@ try {
   await run(CHECKS.filter((check) => check.status !== 200));
   if (visitedPaths().length) problems.push(`addresses without a page were recorded as visits: ${visitedPaths().join(" ")}`);
   await run(CHECKS.filter((check) => check.status === 200));
+  problems.push(...(await crawlProblems(async (path) => {
+    const response = await fetch(`http://localhost:${PORT}${path}`, { redirect: "manual" });
+    return { status: response.status, location: response.headers.get("location"), body: await response.text() };
+  }, projects.map(({ id }) => id))));
   // All of these come from one visitor within a few seconds, which counts as one visit, to the first page.
   if (visitedPaths().join(" ") !== "/") problems.push(`recorded visits to "${visitedPaths().join(" ")}", expected "/"`);
   if (problems.length) throw new Error(problems.join("\n"));
-  console.log(`${CHECKS.length} addresses answer as expected to GET and HEAD, and missing pages record no visit.`);
+  console.log(`${CHECKS.length} addresses answer as expected to GET and HEAD, missing pages record no visit, every project page works and is within two links of the homepage, and the sitemap agrees.`);
 } finally {
-  process.kill(-server.pid!);
+  if (server.exitCode === null) process.kill(-server.pid!);
   rmSync(state, { recursive: true, force: true, maxRetries: 5 });
 }

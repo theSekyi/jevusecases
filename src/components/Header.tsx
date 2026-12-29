@@ -5,7 +5,8 @@ export function Header() {
   return (
     <header className="sticky top-0 z-10 border-b border-bp-hairline bg-bp-bg px-6 py-3.5 font-bp-sans">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-3 text-bp-ink">
+        {/* Not prefetched: the homepage brings the whole catalogue with it. */}
+        <Link href="/" prefetch={false} className="flex items-center gap-3 text-bp-ink">
           <span aria-hidden="true">
             <Logo size={28} />
           </span>

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { mainEntry } from "../src/lib/duplicateProjects.ts";
 
 /**
  * Checks out/ against the catalogue after a build. `next build` succeeds even when a page list comes out short,
@@ -9,6 +10,21 @@ const PNG_SIGNATURE = "89504e470d0a1a0a";
 
 function isPng(file: string): boolean {
   return existsSync(file) && readFileSync(file).subarray(0, 8).toString("hex") === PNG_SIGNATURE;
+}
+
+/**
+ * Titles used by more than one project. Search results show the title, so two alike can't be told apart. An entry
+ * already marked as a duplicate of another is left out, because search engines are sent to the other one.
+ */
+export function repeatedTitles(out: string, ids: string[]): string[] {
+  const pagesWith = new Map<string, string[]>();
+  for (const id of ids.filter((id) => mainEntry(id) === id)) {
+    const file = join(out, "p", `${id}.html`);
+    const title = existsSync(file) ? (/<title>(.*?)<\/title>/.exec(readFileSync(file, "utf8"))?.[1] ?? "") : id;
+    const key = title.normalize("NFKC").toLowerCase();
+    pagesWith.set(key, [...(pagesWith.get(key) ?? []), id]);
+  }
+  return [...pagesWith].filter(([, pages]) => pages.length > 1).map(([title, pages]) => `"${title}": ${pages.join(", ")}`);
 }
 
 /** Everything wrong with an exported site, or nothing when it holds exactly the published projects. */
@@ -34,5 +50,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const projects = JSON.parse(readFileSync("src/data/worker-projects.json", "utf8")) as { id: string }[];
   const problems = exportProblems("out", projects.map((project) => project.id));
   if (problems.length) throw new Error(`The export is incomplete:\n${problems.slice(0, 20).join("\n")}\n(${problems.length} in total)`);
+  const repeated = repeatedTitles("out", projects.map((project) => project.id));
+  if (repeated.length) throw new Error(`Project pages share a title:\n${repeated.join("\n")}`);
   console.log(`Export holds all ${projects.length} projects with their share images.`);
 }
