@@ -1,3 +1,4 @@
+import { benchmarkPath } from "../src/lib/commandBenchmark.ts";
 import { routingPath } from "../src/lib/routingGuide.ts";
 import { mainEntry } from "../src/lib/duplicateProjects.ts";
 
@@ -39,8 +40,8 @@ export async function crawlProblems(get: (path: string) => Promise<Answer>, ids:
   const lists = [...reached].filter((path) => path.startsWith("/projects/page/"));
   for (const list of lists) for (const link of await visit(list)) reached.add(link);
 
-  const guides = reached.has(routingPath) ? [routingPath] : [];
-  for (const guide of guides) await visit(guide);
+  const articles = [routingPath, benchmarkPath].filter((path) => reached.has(path));
+  for (const article of articles) await visit(article);
 
   const unreached = ids.filter((id) => !reached.has(`/p/${id}`));
   if (unreached.length) problems.push(`${unreached.length} projects are more than two links from the homepage: ${unreached.slice(0, 5).join(", ")}`);
@@ -49,7 +50,7 @@ export async function crawlProblems(get: (path: string) => Promise<Answer>, ids:
   for (let start = 0; start < projectPaths.length; start += 20) await Promise.all(projectPaths.slice(start, start + 20).map(visit));
 
   const listed = [...(await get("/sitemap.xml")).body.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
-  const indexable = ["/", ...lists, ...guides, ...projectPaths.filter((path) => mainEntry(path.slice(3)) === path.slice(3))].map((path) => `${SITE}${path}`);
+  const indexable = ["/", ...lists, ...articles, ...projectPaths.filter((path) => mainEntry(path.slice(3)) === path.slice(3))].map((path) => `${SITE}${path}`);
   if (new Set(listed).size !== listed.length) problems.push("the sitemap lists an address twice");
   for (const url of listed) if (!indexable.includes(url)) problems.push(`the sitemap lists ${url}, which it should not`);
   for (const url of indexable) if (!listed.includes(url)) problems.push(`the sitemap leaves out ${url}`);

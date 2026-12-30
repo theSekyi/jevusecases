@@ -53,8 +53,7 @@ test("a page the sitemap leaves out is reported", async () => {
   expect(await crawl({ "/sitemap.xml": sitemap("/", "/projects/page/2", "/p/ann") })).toEqual(["the sitemap leaves out https://www.jevusecases.com/p/ben"]);
 });
 
-test("the routing guide must be reachable, self-canonical and listed just once", async () => {
-  const guide = "/guides/jev-model-routing";
+test.each(["/guides/jev-model-routing", "/benchmarks/command-failures"])("%s must be reachable, self-canonical and listed just once", async (guide) => {
   const site = {
     "/": page("", "/p/ann", "/projects/page/2", guide),
     [guide]: page(guide, "/p/ann"),

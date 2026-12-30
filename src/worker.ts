@@ -1,3 +1,4 @@
+import { benchmarkPath } from "./lib/commandBenchmark";
 import { routingPath } from "./lib/routingGuide";
 import { D1Store, isoMicros, type DatabaseBinding } from "./lib/d1Store";
 import { accessConfiguration, verifyAccessIdentity } from "./lib/accessIdentity";
@@ -54,7 +55,7 @@ async function smallBody(request: Request, limit: number): Promise<string | null
 }
 
 function publicPath(path: string): boolean {
-  if (["/", "/privacy", "/submit", routingPath].includes(path)) return true;
+  if (["/", "/privacy", "/submit", routingPath, benchmarkPath].includes(path)) return true;
   if (path.startsWith("/p/")) return byId.has(path.slice(3));
   const page = /^\/projects\/page\/([1-9]\d*)$/.exec(path);
   return page !== null && Number(page[1]) >= 2 && Number(page[1]) <= LAST_LIST_PAGE;

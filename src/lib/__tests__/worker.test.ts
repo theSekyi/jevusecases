@@ -125,6 +125,12 @@ test("a known project page is a visit, and a page that does not exist is not", a
   await call("/made/up", { headers: { "cf-connecting-ip": "192.0.2.12" } });
   expect(await rows("SELECT path FROM visitor_events")).toEqual([{ path: "/p/jevnql-0c3246ad" }]);
 });
+test("reading the benchmark counts once and downloading its evidence adds no page visits", async () => {
+  await call("/benchmarks/command-failures");
+  await call("/benchmarks/command-failures.json");
+  await call("/benchmarks/replay.py");
+  expect(await rows("SELECT path FROM visitor_events")).toEqual([{ path: "/benchmarks/command-failures" }]);
+});
 test("a page still loads when recording the visit fails", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const broken = { prepare() { throw new Error("D1 unavailable"); }, batch() { throw new Error("D1 unavailable"); } };

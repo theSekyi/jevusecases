@@ -1,3 +1,4 @@
+import { benchmarkPath } from "@/lib/commandBenchmark";
 import { routingPath } from "@/lib/routingGuide";
 import type { MetadataRoute } from "next";
 import { mainEntry } from "@/lib/duplicateProjects";
@@ -15,5 +16,7 @@ export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
   const projects = getProjects();
   const lists = projectPages(projects).pages.map((_, index) => ({ url: `${SITE_URL}${listPath(index + 1)}` }));
-  return [...lists, { url: SITE_URL + routingPath }, ...projects.filter((project) => mainEntry(project.id) === project.id).map((project) => ({ url: projectUrl(project.id) }))];
+  const articles = [routingPath, benchmarkPath].map((path) => ({ url: SITE_URL + path }));
+  const entries = projects.filter((project) => mainEntry(project.id) === project.id);
+  return [...lists, ...articles, ...entries.map((project) => ({ url: projectUrl(project.id) }))];
 }
