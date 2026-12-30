@@ -1,3 +1,4 @@
+import { exampleFor, WorkedExample } from "@/components/projects/WorkedExample";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,7 +26,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/p/[id]">): Promise<Metadata> {
   const project = projects.get((await params).id);
-  return project ? projectMetadata(project) : {};
+  return project ? projectMetadata(project, exampleFor(project.id)?.description) : {};
 }
 
 /** One project's own page. It carries that project and its related ones only, never the whole catalogue. */
@@ -59,6 +60,7 @@ export default async function ProjectPage({ params }: PageProps<"/p/[id]">) {
               {verdict && <VerdictBadge verdict={verdict} />}
             </div>
             <ProjectDetail project={project} titleId="project-title" ownPage />
+            <WorkedExample id={project.id} />
             {facts && <RepositoryFacts facts={facts} />}
           </article>
 

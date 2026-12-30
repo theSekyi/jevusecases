@@ -52,3 +52,15 @@ test("a page that names another address, or asks not to be indexed, is reported"
 test("a page the sitemap leaves out is reported", async () => {
   expect(await crawl({ "/sitemap.xml": sitemap("/", "/projects/page/2", "/p/ann") })).toEqual(["the sitemap leaves out https://www.jevusecases.com/p/ben"]);
 });
+
+test.each(["/guides/jev-model-routing", "/benchmarks/command-failures"])("%s must be reachable, self-canonical and listed just once", async (guide) => {
+  const site = {
+    "/": page("", "/p/ann", "/projects/page/2", guide),
+    [guide]: page(guide, "/p/ann"),
+    "/sitemap.xml": sitemap("/", "/projects/page/2", "/p/ann", "/p/ben", guide),
+  };
+  expect(await crawl(site)).toEqual([]);
+  expect(await crawl({ ...site, [guide]: missing })).toContain(`${guide} is linked but answers 404`);
+  expect(await crawl({ ...site, [guide]: page("") })).toContain(`${guide} names ${SITE} as its address, expected ${SITE}${guide}`);
+  expect(await crawl({ ...site, "/": page("", "/p/ann", "/projects/page/2") })).toContain(`the sitemap lists ${SITE}${guide}, which it should not`);
+});

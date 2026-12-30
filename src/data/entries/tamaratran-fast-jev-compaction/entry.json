@@ -4,7 +4,7 @@
   "description": "A Claude Code plugin and npm library that compacts context without a summary. Kept text stays verbatim.",
   "github": "https://github.com/tamaratran/fast-jev-compaction",
   "website": null,
-  "how_used_jev": "Jev sees the whole conversation and scores every tool call and result in one request. The plugin drops or truncates the stale ones.",
+  "how_used_jev": "The plugin protects recent calls and batches the rest. Jev judges whether to keep each call and its result separately.",
   "source_tweet": "https://x.com/Elizaium/status/2101081763812360471",
   "author": null,
   "date_found": "2026-09-19",

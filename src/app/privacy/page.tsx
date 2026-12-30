@@ -43,8 +43,8 @@ export default function PrivacyPage() {
             <li>a one-way hash of your IP address, when one can be made</li>
           </ul>
           <p>
-            The site also counts clicks on some links and buttons: opening a project, following a project&apos;s source,
-            announcement or author link, Post on X, Copy link, Copy install command, the Submit a project buttons, and
+            The site also counts clicks on some links and buttons: opening a project or its worked example, following
+            a project&apos;s source, announcement or author link, Post on X, Copy link, Copy install command, the Submit a project buttons, and
             the site&apos;s repository link in the footer. For each click it records which of those it was, the time, the
             page you were on (only if it is one of the site&apos;s own pages), the same one-way hash of your IP address,
             and where the link leads, as a hostname only, for example github.com. For a project&apos;s own links it also

@@ -1,7 +1,7 @@
 {
   "id": "jkudish-jev-mcp",
   "project": "Jev MCP",
-  "description": "Gives agents eight MCP judgment tools, such as verify, screen, rerank, classify, and extract.",
+  "description": "Gives agents twelve MCP judgment tools, including verify, screen, rerank, classify and extract.",
   "github": "https://github.com/jkudish/jev-mcp",
   "website": null,
   "how_used_jev": "Each tool asks Jev a typed question and returns probabilities, and a confidence score for most tools. Examples are checking claims against evidence and screening content.",

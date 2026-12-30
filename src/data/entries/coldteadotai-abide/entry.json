@@ -4,7 +4,7 @@
   "description": "Makes Claude Code, Codex, and opencode agents follow the rules in AGENTS.md and CLAUDE.md. It tells the agent which rule it broke so it fixes it.",
   "github": "https://github.com/coldteadotai/abide",
   "website": null,
-  "how_used_jev": "On every edit or turn, Abide asks Jev one question per rule about the diff. The author reports 39 flagged edits in 93 replayed sessions, 10 confirmed by a reviewer.",
+  "how_used_jev": "Abide asks Jev about each rule on edits and turns. In the author’s replay of 93 sessions, a second model confirmed 10 of 39 flagged edits.",
   "source_tweet": "https://x.com/OhansEmmanuel/status/2101034822760288452",
   "author": null,
   "date_found": "2026-09-19",

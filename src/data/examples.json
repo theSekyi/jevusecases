@@ -1,0 +1,182 @@
+{
+  "coldteadotai-abide": {
+    "title": "When does an AGENTS.md rule miss a violation?",
+    "description": "Jev flagged every console.log in six small edits, but missed both redundant comments at the same threshold. Test each rule separately.",
+    "method": "Rule test",
+    "setup": "Label six edits first. Three use console.log. Two comments simply repeat the next line. Other comments explain why the code must stay that way.",
+    "result": "At 0.80, the log check caught all three calls with no false alarms. The two redundant comments scored 0.79 and 0.73. Lowering the cutoff to 0.70 caught both on a second look.",
+    "limit": "Use a linter for a literal ban. Test the comment threshold on new edits before enforcing it. We asked Jev directly. In Abide’s own replay, a second model confirmed 10 of 39 flagged edits. That leaves missed violations uncounted.",
+    "source": "https://github.com/coldteadotai/abide/blob/f68770de8af8bb885f94d513c8989e5bb67e6b7f/benchmarks/replay/README.md#L11-L34"
+  },
+  "gargpratyush-jev-router": {
+    "title": "Which model handles a short coding request?",
+    "description": "Two equally short requests took different routes through Claude Code and Codex. See when a fallback overrides the model choice.",
+    "method": "Policy replay",
+    "setup": "Start on the strong tier with 500 tokens of context. Compare “Rename total to subtotal in cart.ts.” with “Fix the race between cart and stock.” Both are 36 characters.",
+    "result": "Jev chose Haiku and Luna for the rename, Opus and Sol for the race. We then passed the same rename answers through the router with 20,001 context tokens. Both stayed on the strong tier.",
+    "limit": "Log the final model alongside the raw choice. Rebuilding a large prompt cache can outweigh a downgrade. This replay exercised the selection policy without running a coding model or measuring its bill.",
+    "source": "https://github.com/gargpratyush/jev-router/blob/38da6b84ea01241bfc41fbddc0928d0f40a703f0/src/policy.mjs"
+  },
+  "gregpr07-jev-ultrafast": {
+    "title": "Can a browser agent handle a renamed button?",
+    "description": "A one-click Jev test on a local flight picker compared city names with airport codes. See how often each approach picked the right destination.",
+    "method": "Browser test",
+    "setup": "Make three local buttons for Zurich to London, the reverse journey and Zurich to Lisbon. Rotate their positions. Replace the correct label with “ZRH to LHR” on alternate trials.",
+    "result": "Both the exact-text script and Ultrafast’s action selector found the original label 10/10 times. With airport codes, the script found 0/10 and Jev found 10/10. Median time with Jev was 80 ms with city names and 100 ms with codes, too few trials to call a slowdown. The respective 95th percentiles were 376 and 159 ms.",
+    "limit": "The script was faster with a stable label at 33 ms median. We timed page setup through the click in local Chrome with no retries. Ten trials make the 95th percentile the slowest run. This does not reproduce the author’s end-to-end flight search.",
+    "source": "https://github.com/browser-use/jev-ultrafast/blob/86e0096bf086cc327dccfc365e6cf06af38ac7e6/jev_ultrafast/model.py#L81-L144"
+  },
+  "tamaratran-fast-jev-compaction": {
+    "title": "Will the original error survive compaction?",
+    "description": "An early failure survived Jev compaction but disappeared when we kept only the newest messages at a similar size.",
+    "method": "Plugin replay",
+    "setup": "Put “Failure E451 at src/cart.ts:32” in the first of five tool results. Follow it with repetitive progress reports, then ask for the exact code and path. Keep the plugin’s six recent messages protected.",
+    "result": "The compacted transcript kept both details and dropped two calls. Serialized length fell from 4,868 to 2,968 characters. Keeping only the latest messages that fit the same limit used 2,882 characters and lost both details.",
+    "limit": "Check whether the original evidence survives before optimizing size. Character counts include the JSON structure. They do not measure billed tokens or whether a coding agent can solve the bug.",
+    "source": "https://github.com/tamaratran/fast-jev-compaction/blob/e3f262a7f4d42bd8dd32ced30d26176f7cb545b0/src/compact.ts#L101-L120"
+  },
+  "godsboy-jev-agent-skill-router": {
+    "title": "When should an agent skip a skill?",
+    "description": "Jev picked the right option for six requests, but the router’s own cutoffs still sent every direct request to a person for review.",
+    "method": "Router replay",
+    "setup": "Offer calendar, weather and expense skills. Try three direct requests, two ordinary writing or explanation tasks and the ambiguous “Check tomorrow”. Compare the published lexical baseline with the router.",
+    "result": "Word matching sent a weather poem and a calendar explanation to tools. Jev chose the right option all six times, including no skill for those two. The router’s cutoffs then overruled three of them: every direct request went to review, as did the ambiguous prompt. No specialist ran.",
+    "limit": "Log the model’s choice and the router’s decision separately, or you will blame the wrong one. Tune the cutoffs on your own requests. The author’s 68/72 result used a different synthetic catalogue and reused examples during tuning.",
+    "source": "https://github.com/GodsBoy/jev-agent-skill-router/blob/e481a06ca37245cb579693d03e71d1c7282334db/src/jev_router/router.py#L96-L168"
+  },
+  "danielgshea-jev-as-a-judge": {
+    "title": "Can a judge catch the right value on the wrong day?",
+    "description": "A five-claim weather test separates factual support from word overlap and shows how a stricter confidence threshold changes the review queue.",
+    "method": "Independent Jev test",
+    "setup": "Give the judge one forecast. Monday is 12 °C and Tuesday is 17 °C. Test both correct readings, both swapped days and a temperature for Wednesday, which the forecast never mentions.",
+    "result": "“Tuesday was 12 °C” got 0.01 support. The two correct claims got 0.93 and 0.91. Using the higher of support and its complement as confidence, a 0.90 gate accepted all five correct verdicts. At 0.95 both true claims went to review.",
+    "limit": "Separate support from confidence. A model can be very sure that a claim is unsupported. These invented readings test the idea independently of the repository’s weather runs. Five examples cannot establish calibration.",
+    "source": "https://github.com/danielgshea/jev-as-a-judge/blob/adfea74905f721ea2594e22804c8c8edf1693163/README.md#L24-L43"
+  },
+  "jexp-neo4jev": {
+    "title": "How do you stop a graph walk at the right invoice?",
+    "description": "A two-hop example shows why choosing a neighbour and deciding that a graph search is complete need separate checks.",
+    "method": "Graph simulation",
+    "setup": "Connect Start to a billing archive and current invoices. Give both a path back to Start. Put June invoice 17 under current invoices and old invoices under the archive.",
+    "result": "Jev chose current invoices, then the June invoice. At the intermediate node the stop score was 0.05. Breadth-first search also reached the known target in two hops.",
+    "limit": "Check the destination ID and keep a visited set and hop limit. Our small in-memory graph used separate Jev questions and a known target ID. The project sends the move and stop questions together in Neo4j.",
+    "source": "https://github.com/jexp/neo4jev/blob/d157bbe496eb91813475156942bef1c6badfb342/README.md#L4-L15"
+  },
+  "anessbelbati-jev-rerank-bench": {
+    "title": "Does Jev outrank Cohere when every query counts?",
+    "description": "On 1,617 saved searches, Jev and Cohere tie when each dataset counts once. Cohere leads when each search counts once.",
+    "method": "Recomputed benchmark",
+    "setup": "Use the same candidates and relevance labels for Jev’s four-level rubric and Cohere Rerank 4 Pro. Score the first ten results, giving higher ranks more credit. Keep the original order for ties.",
+    "result": "Averaging the scores of eight English datasets gave Jev 0.692 and Cohere 0.691. That is a tie: when we resampled the queries, the gap ran from 0.009 in Cohere’s favour to 0.012 in Jev’s. Pooling all 1,617 queries gave Jev 0.738 and Cohere 0.756, and Cohere stayed ahead in the resampling. Larger datasets now contributed more.",
+    "limit": "The author publishes both averages, and our recalculation from the saved rankings matched them. It covers queries where the top 30 contained an answer, so it excludes retrieval misses. Choose weights that reflect your traffic. The separate published negation test reports 71% versus 67% for Jev and Cohere.",
+    "source": "https://github.com/anessbelbati/jev-rerank-bench/blob/fecba75a443c580a8979ce2587e2d452d4d8e511/README.md#L29-L37"
+  },
+  "akashpriyadarshii-jev-curate": {
+    "title": "Which useful answers would a length filter discard?",
+    "description": "Follow six synthetic training rows through a length check and a Jev quality check, then audit the borderline decisions.",
+    "method": "Independent Jev test",
+    "setup": "Mix two short answers, a correct function, an empty function body, a TODO and a wrong sum. Give each row an ID. Compare a five-character minimum with a 0.50 cutoff for a complete, correct answer.",
+    "result": "The length filter rejected “4” and “404” even though both answered their questions. It kept a function ending in pass. Jev scored the two short answers 0.96 and 0.98 and the stub 0.05. A valid one-line function barely passed at 0.52.",
+    "limit": "Inspect rejected IDs and near misses in the audit log before discarding rows. We recorded the six decisions independently with one question. The project’s presets can combine several rules.",
+    "source": "https://github.com/AkashPriyadarshii/jev-curate/blob/ea9139dd6f4ef09d12421d8f67891eb25aa1bfe1/README.md#L73-L83"
+  },
+  "moritzkremb-jev-voice-browser": {
+    "title": "What happens if you pause halfway through a correction?",
+    "description": "A simulated voice correction shows how a 900 ms pause can allow a browser click before the speaker finishes.",
+    "method": "Policy replay",
+    "setup": "Split “open Monday … actually Tuesday” into partial transcripts. Fix the click intent and target at high confidence. Feed Jev’s completion score for “open Monday” into the browser’s decision policy.",
+    "result": "The first fragment scored 0.14 for completion. The policy waited after 200 and 899 ms of silence. At 900 ms it authorized a Monday click. Waiting for the final transcript produced a Tuesday click instead.",
+    "limit": "Wait for confirmation if a wrong click would matter. We varied a simulated silence timer and held the target fixed for each fragment. No microphone, speech recognizer or real calendar was involved.",
+    "source": "https://github.com/moritzkremb/jev-voice-browser/blob/e5efae6d3d1b94c6659bc0fd06c071632eb3070a/src/constants.js#L35-L54"
+  },
+  "realzachi-pg-jev": {
+    "title": "Does LIMIT 1 mean one Jev evaluation?",
+    "description": "PostgreSQL can return a single matching row after pg-jev has already queued dozens. See how the first match and session cache affect the work.",
+    "method": "Batching simulation",
+    "setup": "Use 80 tickets, a batch size of 20 and one worker. Let every ticket from the first match onward qualify. Compare LIMIT 1 and LIMIT 20, then repeat each query with the same session cache.",
+    "result": "With the first match in row 1, each cold query evaluated 40 rows in two batches. Moving it to row 41 raised that to 80 rows in four batches. Repeating the queries added no requests.",
+    "limit": "Use indexed SQL conditions to narrow the input first. We ran the extension’s PL/Python batching code with a simulated view and deterministic answers. A real query plan, concurrency and billing can change the totals.",
+    "source": "https://github.com/realZachi/pg-jev/blob/e3450d44f7f6745aa2d728c9289b9ca4a6feda9a/sql/jev--0.2.1.sql#L364-L387"
+  },
+  "colliber-duckdb-jev": {
+    "title": "How do you group DuckDB rows by a Jev choice?",
+    "description": "Group six Parquet tickets by a typed category. A filter and a warm cache change how many distinct classifications the query needs.",
+    "method": "DuckDB simulation",
+    "setup": "Create six tickets by repeating three messages twice. Map a duplicate charge to billing, a failed sign-in to account and a dark mode request to product. Cast the labels to an ENUM and group by that column.",
+    "result": "The first query counted two tickets per category from three distinct decisions. Filtering to active tickets first returned two billing tickets and one account ticket from two decisions. A repeat in each session added none.",
+    "limit": "Count unique inputs alongside rows. This ran in DuckDB with a local function, saved Jev answers and an explicit cache. The extension provides its own typed jev_choice function and cache.",
+    "source": "https://github.com/colliber/duckdb-jev/blob/fad67eb4a1def91fcf1efbc96bdf5e6e11208644/README.md#L30-L71"
+  },
+  "devagrawal09-jev-review": {
+    "title": "Can a Git diff reveal a broken date contract?",
+    "description": "Describe a date format change to Jev, with and without the rule the importer enforces. Its answer depends on seeing that rule.",
+    "method": "Independent Jev test",
+    "setup": "Describe a change from an ISO formatter to an explicit format. Try YYYY-MM-DD and DD/MM/YYYY. First give Jev only the one-line change, then add a sentence saying the importer accepts only YYYY-MM-DD.",
+    "result": "The incompatible change scored 0.46 for a demonstrated break from the change alone and 0.84 with the importer’s rule added. The compatible change stayed below 0.20 both times. A format check rejected 04/07/2026 and accepted 2026-07-04.",
+    "limit": "Include the rule in a review when it lives in another file. This was a synthetic test of one sentence, not real importer code or a real diff. It does not show whether the project’s own scanner would find the rule.",
+    "source": "https://github.com/devagrawal09/jev-review/blob/31f89602797fb7bea007f8a480bf368bf564954e/README.md#L19-L28"
+  },
+  "jkudish-jev-mcp": {
+    "title": "Should you verify, rerank or classify a ticket?",
+    "description": "A refund request ranked first in a Jev MCP search, yet it could not prove payment. See the three different results from the same tickets.",
+    "method": "MCP server replay",
+    "setup": "Use a refund request for order 12, a sign-in problem and a request for dark mode. Ask jev_rerank about refund status, jev_classify for the right queue and jev_verify whether the refund happened.",
+    "result": "The refund request ranked first at 0.88 relevance. Classification put one ticket in each of three queues. Verification marked “Order 12 was refunded” unsupported and flagged it for review.",
+    "limit": "Retrieval finds a candidate. A payment record would be needed to establish the claim. We ran the MCP server with recorded Jev responses and synthetic tickets.",
+    "source": "https://github.com/jkudish/jev-mcp/blob/c72709f446396d89866e54607dea90ad8cf17146/src/server.ts#L168-L210"
+  },
+  "tamaratran-jev-pruner": {
+    "title": "When does Jev trim a long Bash log?",
+    "description": "A three-log boundary test shows when the Claude Code plugin calls Jev and whether a final failure survives trimming.",
+    "method": "Plugin replay",
+    "setup": "Repeat a build progress line and finish with “FAIL E451 at src/cart.ts:32”. Adjust padding with the plugin’s token estimator to reach 9,999, 10,000 and 10,001.",
+    "result": "The first two logs passed through unchanged with zero requests. The third triggered one request and shrank to an estimated 834 tokens. All three retained the exact failure line.",
+    "limit": "This boundary uses the plugin’s estimate. The API also receives instructions and context. Move a failure into the middle of a log to test a harder case, since the last line has extra protection.",
+    "source": "https://github.com/tamaratran/jev-pruner/blob/edbc60262a5edc07e18d646c1a3f8a9f0ae868c5/src/output.ts#L79-L84"
+  },
+  "keltokhy-jgrep": {
+    "title": "Which jgrep threshold finds an outage without the keyword?",
+    "description": "Compare a literal grep with Jev probability cutoffs of 0.5 and 0.9 on six titles, including a denial and a paraphrase.",
+    "method": "Independent Jev test",
+    "setup": "Mark three of six headlines as database outages. Include “No database outage today”, “Our SQL service stopped responding” and an unrelated power cut. Search for the literal phrase database outage, ignoring case.",
+    "result": "The literal match found one true incident and the denial. A Jev cutoff of 0.5 found all three incidents without the denial. At 0.9 only the SQL paraphrase remained, with a score of 0.93.",
+    "limit": "Test thresholds on labelled lines from your domain. We asked one question per title and applied the documented comparison ourselves. This checks the tradeoff without timing the CLI or its batching modes.",
+    "source": "https://github.com/keltokhy/jgrep/blob/4695e4d7648bdbbb11b2558394ba82d4a5b5c8e0/README.md#L92-L98"
+  },
+  "billionsbobby-jevrouter": {
+    "title": "Should an agent choose the MCP tool or the CLI?",
+    "description": "A dry run of BillionsBobby’s JevRouter tests whether a calendar lookup follows the preferred tool when candidates change order.",
+    "method": "Router replay",
+    "setup": "Offer a shared team calendar via MCP and a local mirror via CLI. Ask to look up tomorrow, preferring the shared calendar when available. Reverse the list and finally remove the MCP option.",
+    "result": "Both two-tool runs selected MCP. With only the mirror available, the router selected CLI. All three results recorded execution as disabled. The router sorts candidates before asking Jev.",
+    "limit": "Reversing the supplied list tested normalization. It cannot establish that Jev itself ignores ordering. Confirm that a mirror is fresh before using it as a fallback.",
+    "source": "https://github.com/BillionsBobby/JevRouter/blob/f4365e1d2aa01e577c79459c6124bfcd37864824/docs/cookbook/05-mcp-adapter.md"
+  },
+  "jevnql-0c3246ad": {
+    "title": "Can you filter rows before asking Jev about price?",
+    "description": "A JevNQL example cuts six pricing judgments to four while returning the same two IDs. Check equality before timing an optimized query.",
+    "method": "Query simulation",
+    "setup": "Give six customers 7, 8, 8, 9, 9 and 7 reviews. Ask which customers have at least eight reviews and dislike the price. Save each pricing decision once so both plans use identical answers.",
+    "result": "Judging every customer and then applying the count returned IDs 3 and 5. Checking the count first skipped two customers and returned the same IDs. Customer 3 sat exactly on the boundary.",
+    "limit": "Compare the actual IDs. An equal count could hide a substitution. This small replay demonstrates filter order independently of the author’s engine and its reported 91 to 21 second run.",
+    "source": "https://github.com/Adityakhalkar/JevNQL/blob/1680012e62e8be5bb691ca2166c6d337063b9c39/README.md#L193-L216"
+  },
+  "kyotofin-tax-doc-classifier": {
+    "title": "Did the PDF reader lose the form heading?",
+    "description": "Test a blank IRS Form 1040, damaged text and an empty page separately to isolate extraction errors from classification errors.",
+    "method": "Classifier replay",
+    "setup": "Use pdftotext on page one of a public, unfilled 2026 IRS Form 1040 (f1040.pdf). Compare it with four clean sample lines. Remove the first six extracted lines, obscure 1040 and replace vowels to simulate damaged text.",
+    "result": "The classifier picked Form 1040 for the clean lines, PDF text and damaged text. Confidence was 0.97, 1.00 and 0.96 respectively. Empty input returned blank locally without a model call.",
+    "limit": "Inspect extracted text before retrying classification. This simulated damage on one form, without running OCR on scans. Use only public blank forms for a replay.",
+    "source": "https://github.com/kyotofin/tax-doc-classifier/blob/3e95a77f763c6becb78472f8b2ce2f54237f9214/src/classify.ts#L118-L146"
+  },
+  "sora-33-jev-mail-sorter": {
+    "title": "Which Gmail labels should wait for review?",
+    "description": "Test the sorter’s 0.80 confidence rule on six synthetic messages and check exactly what happens at the boundary.",
+    "method": "Documented rule replay",
+    "setup": "Try three fixed scores first. At 0.79 the message waits. At 0.80 and 0.81 it gets a label. Next ask Jev to choose receipt, promotion or other for six invented messages.",
+    "result": "Five suggestions met the cutoff and matched our labels. “Your order has shipped” was classified as other with 0.48 confidence, so the rule held it for review.",
+    "limit": "We rebuilt the rule from the README without connecting a mailbox. The app’s code was still in an open pull request when we checked, and we did not run it. Five correct automatic labels are too few to choose a production threshold.",
+    "source": "https://github.com/sora-33/jev-mail-sorter/blob/ad4b7cbe53e0b5190cbdbe3b9a9a93d1713be4cd/README.md#L98-L105"
+  }
+}

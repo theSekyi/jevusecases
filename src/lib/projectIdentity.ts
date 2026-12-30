@@ -15,9 +15,8 @@ export function projectTitle(project: Project): string {
 }
 
 /** How one project names itself in search results and link previews. */
-export function projectMetadata(project: Project): Metadata {
+export function projectMetadata(project: Project, description = project.description): Metadata {
   const title = projectTitle(project);
-  const { description } = project;
   const url = projectUrl(mainEntry(project.id));
   return {
     title: `${title} | Jev use case`,
